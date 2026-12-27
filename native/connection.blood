@@ -41,6 +41,7 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
 
 priv fn close(s: u64) needs { Py } {
     if !flag(s, c"closed") {
+        flush_burst(s)
         set(s, c"closed", Py.yes(1))
         timer(s, c"reader", 0, 0)
         timer(s, c"deadline", 0, 0)
@@ -84,6 +85,10 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let _ = run(ready, c"set")
     set(s, c"ready", ready)
     let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
+    if flag(w, c"cork") {
+        let sock = send_to(transport, c"get_extra_info", Py.text(c"socket"))
+        if sock != Py.nil() { set(s, c"sockopt", Py.attr(sock, c"setsockopt")) }
+    }
     set(s, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
     set(s, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
     let base = make_scope(c"http", Py.nil())
@@ -123,6 +128,8 @@ priv fn lost(s: u64) needs { Py } {
     timer(s, c"reader", 0, 0)
     timer(s, c"deadline", 0, 0)
     timer(s, c"idle_handle", 0, 0)
+    timer(s, c"flush", 0, 0)
+    set(s, c"sockopt", Py.nil())
     timer(s, c"drain", 0, 0)
     if flag(s, c"ready") { let _ = run(get(s, c"ready"), c"set") }
     let x = get(s, c"exchange")

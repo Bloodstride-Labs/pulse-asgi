@@ -166,6 +166,7 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
         if more && prefix == Py.nil() && size > 0 {
+            if !flag(x, c"burst_attempted") && size <= 4096 { begin_burst(s, x) }
             let chunk = Py.triple(size_line(x, size), body, Py.bytes(c"\r\n"))
             write(s, send_to(Py.bytes(c""), c"join", chunk))
             return
@@ -192,7 +193,10 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
         }
     }
     if !more {
-        if flag(x, c"streaming") { end_stream(get(s, c"worker"), x) }
+        if flag(x, c"streaming") {
+            flush_burst(s)
+            end_stream(get(s, c"worker"), x)
+        }
         set(x, c"finished", Py.yes(1))
         if flag(x, c"inbox") { disconnect(x, 0) }
     }

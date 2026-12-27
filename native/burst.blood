@@ -1,0 +1,34 @@
+namespace pulse
+
+// For a burst of small HTTP chunks, let TCP combine packets in its own
+// send buffer. Every ASGI send still writes immediately to the transport.
+// Only the first burst per response is eligible. Never extend the timer.
+priv fn cork(s: u64, enabled: i64) -> bool needs { Py } {
+    let w = get(s, c"worker")
+    let _ = Py.call(get(s, c"sockopt"), get(w, c"tcp"), get(w, c"cork"), Py.num(enabled), 0)
+    let err = Py.error()
+    if err == Py.nil() { return true }
+    if !kind(err, builtin(c"OSError")) { Py.raise_error(err) }
+    false
+}
+
+priv fn begin_burst(s: u64, x: u64) needs { Py } {
+    set(x, c"burst_attempted", Py.yes(1))
+    if !flag(s, c"sockopt") || flag(s, c"blocked") { return }
+    let w = get(s, c"worker")
+    timer(s, c"flush", 15, get(w, c"burst_interval"))
+    if !cork(s, 1) {
+        timer(s, c"flush", 0, 0)
+        set(s, c"sockopt", Py.nil())
+    }
+}
+
+priv fn flush_burst(s: u64) needs { Py } {
+    if !flag(s, c"flush") { return }
+    timer(s, c"flush", 0, 0)
+    if !cork(s, 0) {
+        // Don't reuse a socket if the kernel's write policy is uncertain.
+        let _ = run(get(s, c"transport"), c"abort")
+        set(s, c"closed", Py.yes(1))
+    }
+}
