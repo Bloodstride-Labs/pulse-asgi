@@ -53,7 +53,8 @@ def main():
         config["app"] = getattr(importlib.import_module(module), name)
         if not callable(config["app"]):
             p.error("application must be callable")
-        asyncio.run(_drive(20, config))
+        import uvloop
+        asyncio.run(_drive(20, config), loop_factory=uvloop.new_event_loop)
 
 
 if __name__ == "__main__":

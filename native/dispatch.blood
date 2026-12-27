@@ -66,7 +66,12 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
                 if flag(s, c"idle") { close(s) } else { reject(s, 408) }
             }
         },
-        8 => pump(s),
+        8 => { if !flag(s, c"closed") && !flag(s, c"paused") { ws_pump(s) } },
+        40 => url_part(s, Py.arg(args, 2)),
+        41 => header(s, Py.arg(args, 2), Py.arg(args, 3)),
+        42 => headers_complete(s),
+        43 => body_part(s, Py.arg(args, 2)),
+        44 => parsed(s),
         9 => reject(s, 504),
         13 => { let _ = run(get(s, c"transport"), c"abort") },
         _ => { return invalid(c"unknown callback") }

@@ -1,0 +1,162 @@
+namespace pulse
+
+// A single pass over each borrowed field. No untrusted value enters a format string.
+priv fn field_name(bytes: [u8]) -> i64 {
+    if bytes.len() == 0 { return 0 }
+    for b in bytes {
+        if (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) { continue }
+        if b == 33 || (b >= 35 && b <= 39) || b == 42 || b == 43 || b == 45 || b == 46 || b == 94 || b == 95 || b == 96 || b == 124 || b == 126 { continue }
+        return 0
+    }
+    1
+}
+
+priv fn field_value(bytes: [u8]) -> i64 {
+    for b in bytes {
+        if (b < 32 && b != 9) || b == 127 { return 0 }
+    }
+    1
+}
+
+priv fn decimal(bytes: [u8]) -> i64 {
+    if bytes.len() == 0 { return -1 }
+    let n = 0i64
+    for b in bytes {
+        if b < 48 || b > 57 { return -1 }
+        let digit = b.to_i64() - 48
+        if n > (9223372036854775807i64 - digit) / 10 { return -1 }
+        n = n * 10 + digit
+    }
+    n
+}
+
+priv fn append(parts: u64, v: u64) needs { Py } {
+    let _ = send_to(parts, c"append", v)
+}
+
+priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
+    let status = get(msg, c"status")
+    let code = Py.integer(status)
+    if code < 200 || code > 599 {
+        let _ = invalid(c"invalid HTTP response status")
+        return
+    }
+    let headers = get(msg, c"headers")
+    let parts = Py.list()
+    let first = if code == 200 { Py.bytes(c"HTTP/1.1 200 OK\r\n") } else { Py.format(Py.bytes(c"HTTP/1.1 %d \r\n"), status) }
+    append(parts, first)
+    let length = -1i64
+    let close_after = !flag(x, c"keep") || flag(get(s, c"worker"), c"stopping")
+    let n = if headers == Py.nil() { 0i64 } else { Py.size(headers) }
+    for i in 0..n {
+        let item = Py.arg(headers, i)
+        let name = Py.arg(item, 0)
+        let v = Py.arg(item, 1)
+        if Py.visit(name, field_name) != 1 || Py.visit(v, field_value) != 1 {
+            let _ = invalid(c"invalid HTTP response field")
+            return
+        }
+        let key = run(name, c"lower")
+        if eq(key, Py.bytes(c"transfer-encoding")) { continue }
+        if eq(key, Py.bytes(c"content-length")) {
+            if length >= 0 || code == 204 {
+                let _ = invalid(c"duplicate or prohibited content-length")
+                return
+            }
+            length = Py.visit(v, decimal)
+            if length < 0 {
+                let _ = invalid(c"invalid content-length")
+                return
+            }
+        }
+        if eq(key, Py.bytes(c"connection")) {
+            if Py.contains(run(v, c"lower"), Py.bytes(c"close")) == 1 { close_after = true }
+            continue
+        }
+        append(parts, name)
+        append(parts, Py.bytes(c": "))
+        append(parts, v)
+        append(parts, Py.bytes(c"\r\n"))
+    }
+    let no_body = code == 204 || code == 304 || code == 205
+    if no_body || flag(x, c"head") {
+        if code == 205 {
+            if length > 0 {
+                let _ = invalid(c"205 response must be empty")
+                return
+            }
+            if length < 0 { append(parts, Py.bytes(c"content-length: 0\r\n")) }
+        }
+        length = 0
+    } else {
+        if length < 0 && !flag(x, c"legacy") {
+            set(x, c"chunked", Py.yes(1))
+            append(parts, Py.bytes(c"transfer-encoding: chunked\r\n"))
+        }
+    }
+    if close_after || flag(x, c"legacy") {
+        append(parts, Py.bytes(c"connection: close\r\n"))
+        set(x, c"keep", Py.yes(0))
+    }
+    append(parts, Py.bytes(c"\r\n"))
+    set(x, c"remaining", Py.num(length))
+    set(x, c"status", status)
+    set(x, c"prefix", send_to(Py.bytes(c""), c"join", parts))
+    set(x, c"started", Py.yes(1))
+}
+
+priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
+    let t = get(msg, c"type")
+    if !flag(x, c"started") {
+        if !eq(t, Py.text(c"http.response.start")) {
+            let _ = invalid(c"expected http.response.start")
+            return
+        }
+        response_start(s, x, msg)
+        return
+    }
+    if !eq(t, Py.text(c"http.response.body")) {
+        let _ = invalid(c"expected http.response.body")
+        return
+    }
+    let more = flag(msg, c"more_body")
+    let body = if flag(x, c"head") { Py.bytes(c"") } else { field(msg, c"body", Py.bytes(c"")) }
+    let size = Py.size(body)
+    let remaining = Py.integer(get(x, c"remaining"))
+    if remaining >= 0 {
+        if size > remaining || (!more && size != remaining) {
+            let _ = invalid(c"body does not match response content-length")
+            return
+        }
+        if more { set(x, c"remaining", Py.num(remaining - size)) }
+    }
+    let chunked = flag(x, c"chunked")
+    let prefix = get(x, c"prefix")
+    if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
+    if chunked {
+        let parts = Py.list()
+        if prefix != Py.nil() { append(parts, prefix) }
+        if size > 0 {
+            append(parts, Py.format(Py.bytes(c"%x\r\n"), Py.num(size)))
+            append(parts, body)
+            append(parts, Py.bytes(c"\r\n"))
+        }
+        if !more { append(parts, Py.bytes(c"0\r\n\r\n")) }
+        write(s, send_to(Py.bytes(c""), c"join", parts))
+    } else {
+        if prefix == Py.nil() {
+            write(s, body)
+        } else {
+            if size <= 65536 {
+                write(s, Py.add(prefix, body))
+            } else {
+                write(s, prefix)
+                write(s, body)
+            }
+        }
+    }
+    if !more {
+        set(x, c"finished", Py.yes(1))
+        disconnect(x, 0)
+    }
+}
