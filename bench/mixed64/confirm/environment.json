@@ -1,0 +1,89 @@
+{
+  "client_cpus": [
+    2,
+    3
+  ],
+  "commands": {
+    "granian": "granian --interface asgi --http 1 --http1-keep-alive --workers 1 --log-level warning --port 18571 {app}",
+    "hypercorn": "hypercorn --bind 127.0.0.1:18571 --workers 1 --log-level warning --keep-alive 5 {app}",
+    "pulse": "pulse_asgi {app} --port 18571 --workers 1 --log-level warning --keep-alive 5",
+    "uvicorn": "uvicorn {app} --port 18571 --workers 1 --log-level warning --no-access-log --timeout-keep-alive 5"
+  },
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "python": "3.12.16 (main, Dec 19 2026, 03:03:38) [GCC 12.2.0]",
+  "schedule": [
+    [
+      "a2",
+      "a3",
+      "candidate"
+    ],
+    [
+      "a2",
+      "candidate",
+      "a3"
+    ],
+    [
+      "a3",
+      "a2",
+      "candidate"
+    ],
+    [
+      "a3",
+      "candidate",
+      "a2"
+    ],
+    [
+      "candidate",
+      "a2",
+      "a3"
+    ],
+    [
+      "candidate",
+      "a3",
+      "a2"
+    ]
+  ],
+  "server_cpu": 0,
+  "siblings": [
+    0,
+    1
+  ],
+  "sources": {
+    "apps.py": "ee66e38a00a99e077fea7a600a38a468def72dbe8353fe8afdca9a81955c2192",
+    "mixed64.py": "fbe019eb4f2776f16bdf81c0da420df40fd019c617b985390506428db7c7149a",
+    "recovery64.py": "667a2b2564531f735559ef3bfd06d27d92413a737e66b5689b1b1b44e388d56f",
+    "run.py": "730030d1356673e97abf5a352835c8e3a2f44f210be3b63e85c345939bc09009"
+  },
+  "versions": {
+    "aiohttp": "3.14.5",
+    "fastapi": "0.168.5",
+    "h11": "0.16.0",
+    "httptools": "0.9.0",
+    "psutil": "7.2.2",
+    "starlette": "1.11.2",
+    "uvloop": "0.24.0",
+    "wsproto": "1.3.2"
+  },
+  "warmup": "1 s mixed, 64 clients",
+  "wheels": {
+    "a2": {
+      "binary_sha256": "a07d4bbde4083db1c45c8465592eb0024e3889b9a26400951453e88a3bcaa7b2",
+      "version": "0.1.0a2"
+    },
+    "a3": {
+      "binary_sha256": "1b0926a798569adb18193edf44ad4da43b7ee5cb00145a514e1c9d0b1f5ed817",
+      "version": "0.1.0a3"
+    },
+    "candidate": {
+      "binary_sha256": "e1aa098dddb74acc8494f283b03230a8d79b3a8dc6220b3df4910ce091ce526e",
+      "version": "0.1.0a4.dev0"
+    }
+  },
+  "windows": [
+    [
+      "mixed",
+      64,
+      10
+    ]
+  ]
+}

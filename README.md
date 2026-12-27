@@ -8,6 +8,10 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
+## Development comparison
+
+[PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) changes scheduling while HTTP streams are open. In the [64-client study](bench/mixed64/RESULTS.md) the candidate led Uvicorn and Granian on both median throughput and p99 on both hosts. It met the alpha 2 recovery rule on the hosted runner and missed locally. The [method and raw results](bench/mixed64/README.md) include all six rounds, release controls and the longer follow-up. The wheels below are the alpha 3 release.
+
 ## Install 0.1.0a3
 
 [Alpha 3](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a3) includes [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5). Workers start eligible HTTP tasks immediately, reuse idle and request timers, and isolate each request’s context and scope. See the [performance results](#performance) and [upgrade notes](CHANGELOG.md).

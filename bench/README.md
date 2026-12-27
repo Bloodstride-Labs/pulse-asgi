@@ -1,5 +1,7 @@
 # Loopback measurements
 
+[FastAPI mixed traffic at 64 clients](mixed64/RESULTS.md) compares the candidate in [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) with both published controls, Uvicorn, Granian and Hypercorn. The [methods](mixed64/README.md) describe why the two hosts are reported separately.
+
 [Delayed I/O and FastAPI mixed traffic](scheduling/RESULTS.md) compares the alpha 3 implementation in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) with the released alpha 2 wheel and the three external servers. See [the study design](scheduling/README.md) for separate machine results, repeated rounds and the strict comparison rule.
 
 The [alpha 2 study](optimization/RESULTS.md) compares the optimized server with the published alpha 1 wheel, Uvicorn, Granian and Hypercorn. See [the procedure](optimization/README.md) for measured revisions and limitations. The rest of this page describes the earlier baseline.
