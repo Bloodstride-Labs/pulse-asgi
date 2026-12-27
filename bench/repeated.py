@@ -19,15 +19,21 @@ from .run import BASE, CLOCK, COMMANDS, JSON, measure
 
 ORDER = ("alpha2", "uvicorn", "pulse", "granian", "hypercorn")
 LEVELS = (16, 32, 64)
-OUT = Path("repeat")
+STREAM_TEST = "--stream-test" in sys.argv
+OUT = Path("stream-check" if STREAM_TEST else "repeat")
+SECONDS = 3 if STREAM_TEST else 2
 
 
 def launch_order():
-    for rep in range(3):
-        offset = 2 * rep
-        for server in ORDER[offset:]+ORDER[:offset]:
-            for app in (("star","fast") if rep != 1 else ("fast","star")):
-                yield rep, server, app
+    order = (*ORDER, "original") if STREAM_TEST else ORDER
+    for rep in range(5 if STREAM_TEST else 3):
+        offset = rep if STREAM_TEST else 2 * rep
+        for server in order[offset:]+order[:offset]:
+            if STREAM_TEST:
+                yield rep, server, "fast"
+            else:
+                for app in (("star","fast") if rep != 1 else ("fast","star")):
+                    yield rep, server, app
 
 
 async def run():
@@ -37,7 +43,7 @@ async def run():
     if Path("pulse_asgi").exists():
         raise RuntimeError("run outside the source package to avoid shadowing the installed wheels")
     wheels = {}
-    for server in ("alpha2","pulse"):
+    for server in (("alpha2","pulse","original") if STREAM_TEST else ("alpha2","pulse")):
         directory = Path(server).resolve()
         dist, = md.distributions(path=[str(directory)])
         native, = (directory/"pulse_asgi").glob("_native*.so")
@@ -52,11 +58,11 @@ async def run():
                 commands=COMMANDS, versions={k:md.version(k) for k in
                   ("uvicorn","granian","hypercorn","httptools","uvloop","h11","wsproto",
                    "fastapi","starlette","aiohttp","psutil")}, wheels=wheels,
-                schedule=list(launch_order()), seconds=2,levels=LEVELS,warmup_seconds=.75)
+                schedule=list(launch_order()), seconds=SECONDS,levels=LEVELS,warmup_seconds=.75)
     (OUT/"environment.json").write_text(json.dumps(meta,indent=2)+"\n")
     os.sched_setaffinity(0,cpus[1:])
     for rep,server,app in launch_order():
-        command = COMMANDS["pulse" if server=="alpha2" else server]
+        command = COMMANDS["pulse" if server in wheels else server]
         cmd = [sys.executable,"-m",*command.format(app="bench.apps:"+app).split()]
         env = os.environ.copy()
         env.pop("PYTHONPATH",None)
@@ -84,9 +90,10 @@ async def run():
                 for child in [proc,*proc.children(recursive=True)]:
                     if child.cpu_affinity() != [cpus[0]]:
                         raise RuntimeError("worker left the assigned CPU")
-                for case in (("delay","mixed") if app=="fast" else ("delay",)):
+                cases = ("delay","mixed") if app=="fast" else ("delay",)
+                for case in (("mixed",) if STREAM_TEST else cases):
                     for n in LEVELS:
-                        raw,row = await measure(session,case,n,2,proc)
+                        raw,row = await measure(session,case,n,SECONDS,proc)
                         key = f"r{rep+1}-{server}-{app}-{case}-{n}"
                         row.update(app=app,server=server,round=rep+1,startup_ms=startup,raw=key+".csv.gz")
                         with gzip.open(OUT/row["raw"],"wt",newline="") as f:
