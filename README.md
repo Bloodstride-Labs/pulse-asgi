@@ -18,10 +18,11 @@ Use a virtual environment on Linux x86-64 with glibc 2.34 or newer. The example 
 
 ```sh
 python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/pulse_asgi-0.1.0a5-cp312-cp312-manylinux_2_34_x86_64.whl
-python -m pip install fastapi
 ```
 
-Use your existing app dependencies. For a fresh example, save the following as `main.py`.
+**Existing app** — Keep your application dependencies installed. Run `pulse-asgi module:app` from your project root, substituting your module and callable.
+
+**Fresh example** — Install FastAPI with `python -m pip install fastapi`, then save the following as `main.py`.
 
 ```python
 from fastapi import FastAPI
@@ -33,7 +34,22 @@ async def hello(name: str):
     return {"hello": name}
 ```
 
-Then run `pulse-asgi main:app --host 127.0.0.1 --port 8000` and open `http://127.0.0.1:8000/hello/world`. For the repository’s unchanged framework fixtures, install the benchmark requirements and run `pulse-asgi bench.apps:star` or `pulse-asgi bench.apps:fast` from a clean checkout with the installed wheel. Use `--no-lifespan` only for apps without lifespan support. Startup failures stop the worker.
+Start the server in that directory.
+
+```sh
+pulse-asgi main:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, check the response.
+
+```sh
+curl --fail http://127.0.0.1:8000/hello/world
+# {"hello":"world"}
+```
+
+Press Ctrl+C in the first terminal to stop the server.
+
+For the repository’s unchanged framework fixtures, install the benchmark requirements and run `pulse-asgi bench.apps:star` or `pulse-asgi bench.apps:fast` from a clean checkout with the installed wheel. Use `--no-lifespan` only for apps without lifespan support. Startup failures stop the worker.
 
 ## How it works
 

@@ -50,6 +50,7 @@ jobs:
           twine check dist/*
           auditwheel repair dist/*.whl -w wheelhouse
           python -m pip install wheelhouse/*.whl
+          python scripts/check_quickstart.py
       - name: Clean installation and integration
         run: |
           sh scripts/clean.sh wheelhouse/*.whl
