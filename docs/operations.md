@@ -1,0 +1,63 @@
+# Operations and upgrades
+
+## Process model
+
+Run one foreground process under a service manager with a non-root user, read-only application files, a dedicated virtual environment and a private working directory. Multiple workers bind the same TCP address with Linux SO_REUSEPORT. Each process imports its own app and runs its own lifespan. Size connection limits and database pools per process. No cross-worker state is shared.
+
+Send SIGTERM or SIGINT for shutdown. Each worker closes its listener, closes idle connections and WebSockets, waits for active request tasks, cancels outstanding work and requests lifespan shutdown. A child that exits unexpectedly is replaced up to the restart budget. The parent enforces a deadline when exiting. Configure an external hard stop beyond the grace and lifespan limits for blocked Python code. There is no live reload or rolling restart controller.
+
+For example, a service manager can run the following unit after you supply the app, account and paths.
+
+```ini
+[Service]
+User=pulse
+WorkingDirectory=/srv/myapp
+ExecStart=/srv/myapp/.venv/bin/pulse-asgi main:app --workers 2 --limit 128 --log-level info
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+LimitNOFILE=4096
+```
+
+## TLS and WebSockets
+
+Terminate HTTPS at a reverse proxy on the same host. Bind the worker to loopback. A minimal Caddy configuration for a domain you control is
+
+```caddyfile
+api.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+Point DNS at the proxy and configure the required ports and certificate storage. Caddy documents [automatic HTTPS](https://caddyserver.com/docs/automatic-https) and [WebSocket upgrades](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy). Apply edge request-size and time limits appropriate to the application. Verify HTTPS and WSS through the public hostname before routing traffic. This example has not been tested with a live certificate.
+
+Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
+
+## Defaults
+
+| Option | Default | Effect |
+|---|---:|---|
+| --workers | 1 | OS processes |
+| --max-restarts | 5 | Lifetime replacement budget per supervisor |
+| --backlog | 2048 | Listen queue hint |
+| --limit | 512 | Connections and active tasks per worker, 503 when full |
+| --keep-alive | 5 | Idle seconds between requests |
+| --read-timeout | 15 | Header deadline and idle body interval in seconds |
+| --request-timeout | 60 | Total task budget in seconds, including streaming, until WebSocket acceptance |
+| --write-timeout | 15 | Seconds blocked at the transport watermark |
+| --ws-timeout | 120 | Inbound WebSocket idle seconds |
+| --lifespan-timeout | 30 | Seconds per lifespan wait |
+| --grace | 20 | Drain seconds before cancellation |
+| --max-body | 16777216 | Maximum inbound HTTP payload bytes |
+| --max-message | 1048576 | Maximum assembled inbound WebSocket message bytes |
+
+The HTTP header budget is 16 KiB and up to 128 fields after parsing. Input pauses at 16 queued events and resumes below eight. Write watermarks are 64/16 KiB. Individual writes can exceed the high watermark. Stream large responses in bounded chunks. Keep long-lived streams within the configured request budget. Disconnects notify the app and cancel unfinished work after a short grace. Cancellation is cooperative.
+
+Use `--access-log` to include method, path and status. Keep the default off if paths contain personal data. Capture stderr and supervise exit status. Alert on unexpected worker exits, rejected requests, timeout growth, rising RSS and open descriptors. Probe a lightweight application endpoint on each rollout.
+
+## Upgrade and rollback
+
+Keep the prior wheel, checksums and pinned app environment. Stage a new virtual environment, verify the downloaded artifact against SHA256SUMS, install with `python -m pip install --upgrade ./pulse_asgi-*.whl` and run `python -m pip check`. Test lifespan and a request on a separate loopback port. Switch the proxy upstream only after readiness succeeds. Drain the previous worker with SIGTERM. To roll back, switch back to the previous tested environment, restore its upstream and stop the failed candidate. This first alpha has no predecessor or migration guarantees.

@@ -59,7 +59,13 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
             let _ = run(get(s, c"ready"), c"set")
         },
         6 => close(s),
-        7 => { if flag(s, c"idle") { close(s) } else { reject(s, 408) } },
+        7 => {
+            if flag(s, c"ws") && flag(get(s, c"exchange"), c"started") {
+                ws_end(s, 1001, Py.text(c"idle timeout"))
+            } else {
+                if flag(s, c"idle") { close(s) } else { reject(s, 408) }
+            }
+        },
         8 => pump(s),
         9 => reject(s, 504),
         13 => { let _ = run(get(s, c"transport"), c"abort") },

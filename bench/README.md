@@ -1,0 +1,31 @@
+# Loopback measurements
+
+[All results and losses](results/README.md) · [Machine, commands, dependency versions and source hashes](results/environment.json) · [All points](results/points.jsonl)
+
+The measured source is commit `4ffdb1c199d5d0d15af12b833c364159ef00453b`. The release later changed shutdown, idle handling, version validation and bridge error checks. It builds for a generic CPU. Do not attribute these exact measurements to a different binary.
+
+## Reproduce
+
+In a fresh clone check out the measured commit and use CPython 3.12.16 on Linux x86-64. Use the pinned compiler from the release maintenance guide and Clang 19. In a virtual environment install the pinned benchmark requirements. The recorded build used Blood’s default host CPU and GCC 12 with the following commands.
+
+```sh
+python -m pip install -r bench/requirements.txt
+mkdir -p .work
+(cd native && blood build pulse --release --emit staticlib --emit-header ../.work/api.h -o ../.work/libpulse.a)
+gcc -Wall -O2 -shared -fPIC $(python3-config --includes) bridge.c .work/libpulse.a -o pulse_asgi/_native.so -lpthread -ldl -lm
+python -m bench.run --out .work/replay
+```
+
+Use the release’s `python bench/report.py .work/replay` to check the gzip files and regenerate the table. Run in a scratch checkout because the report also updates the site chart if a site directory exists. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation.
+
+## Experimental design
+
+- Same handlers on FastAPI and Starlette. Fixed JSON, 65,536-byte upload, eight 1 KiB streamed chunks, 10 ms asynchronous sleep and a rotating per-client mix of all four. Each body is checked byte for byte.
+- One worker per server. CPU affinity confines the server process tree to logical CPU 0. The client can use CPUs 1–3. All servers share the same WSL2 container limits and loopback network. No access log. Warning level. Persistent connections enabled on every server. Five-second idle timeouts where exposed. Granian uses its HTTP/1 keep-alive switch. Active connections continuously issue requests.
+- Released Uvicorn with standard extras and automatic protocol selection, Granian with ASGI and HTTP/1, Hypercorn with asyncio and Pulse. Each app/server pair starts once in a seeded shuffled order. Startup covers process creation through the first verified JSON body with 10 ms readiness retries. A 750 ms mixed warmup follows.
+- Five closed-loop loads of 1, 4, 16, 32 and 64 clients, two seconds each plus drain. The fastest zero-error point meeting the **same 30 ms p99 ceiling** wins for each server and case. This compares a common latency budget. Actual nearest-rank percentiles differ. There is no claim of identical observed p99 or a measured saturation limit.
+- Per-request CSVs store relative start microseconds, case, duration microseconds and status. Zero indicates transport failure and negative indicates a body mismatch. Throughput divides valid responses by elapsed wall time. CPU is process-tree user plus system seconds divided by wall seconds, expressed as percent of one logical CPU. RSS is the maximum sampled process-tree sum, sampled about every 100 ms. Shared pages can be counted twice.
+
+## Interpretation
+
+Pulse lost to the fastest qualifying alternative in every workload. Its largest deficit was Starlette mixed traffic. Some points exceed the target by a wide margin. A shared laptop, WSL2 scheduling, other host activity, compilation and test work on the same machine, short windows, a Python load generator and one run per point all add variance. These runs are directional. Repeat on an idle dedicated host with longer windows, multiple randomized repetitions and an independent open-loop client before capacity planning. No HTTP/2, TLS, WebSocket or multi-worker throughput is inferred.

@@ -75,7 +75,12 @@ Obj py_error(void) {
     if (!PyErr_Occurred()) return Py_None;
     return keep(PyErr_GetRaisedException());
 }
-void py_raise(Obj e) { if (!PyErr_Occurred()) PyErr_SetRaisedException(Py_NewRef(e)); }
+void py_raise(Obj e) {
+    if (!PyErr_Occurred()) {
+        if (PyExceptionInstance_Check(e)) PyErr_SetRaisedException(Py_NewRef(e));
+        else PyErr_SetString(PyExc_TypeError, "expected exception instance");
+    }
+}
 
 static Obj dispatch(Obj self, Obj args) {
     if (PyTuple_GET_SIZE(args)<1) return PyErr_Format(PyExc_TypeError,"missing operation");

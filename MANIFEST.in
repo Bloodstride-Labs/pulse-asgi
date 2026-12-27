@@ -1,0 +1,6 @@
+include native/*.blood
+include bench/*.py bench/requirements.txt
+include tests/*.py
+include SECURITY.md MAINTAINING.md
+recursive-include docs *.md
+include scripts/*.sh

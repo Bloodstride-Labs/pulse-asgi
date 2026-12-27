@@ -79,7 +79,7 @@ priv fn request(s: u64, req: u64) needs { Py } {
         reject(s, 431)
         return
     }
-    if (te && cl) || (upgrade && (te || cl || !eq(method, Py.bytes(c"GET")))) || eq(method, Py.bytes(c"CONNECT")) {
+    if (te && cl) || (upgrade && (te || cl || !eq(method, Py.bytes(c"GET")))) || eq(method, Py.bytes(c"CONNECT")) || (!eq(Py.attr(req, c"http_version"), Py.bytes(c"1.1")) && !eq(Py.attr(req, c"http_version"), Py.bytes(c"1.0"))) {
         reject(s, 400)
         return
     }

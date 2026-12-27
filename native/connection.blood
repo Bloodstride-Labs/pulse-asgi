@@ -159,7 +159,7 @@ priv fn receive(x: u64, pc: i64, value: u64) -> u64 needs { Py } {
     let s = get(x, c"connection")
     if pc == 0 {
         if flag(x, c"disconnect") { return done(get(x, c"disconnect")) }
-        if flag(x, c"receiving") { return invalid(c"concurrent receive") }
+        // Queue.get is cancellable, including when Starlette probes for disconnect.
         if !flag(x, c"ws") && Py.truth(Py.attr(get(s, c"http"), c"they_are_waiting_for_100_continue")) == 1 {
             reply(s, http(c"InformationalResponse"), Py.num(100), Py.list())
         }

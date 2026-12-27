@@ -92,7 +92,11 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         let active = one(builtin(c"list"), run(get(w, c"active"), c"values"))
         for i in 0..Py.size(active) {
             let s = Py.arg(active, i)
-            if !flag(s, c"exchange") || flag(s, c"ws") { close(s) }
+            if flag(s, c"ws") && flag(get(s, c"exchange"), c"started") && !flag(s, c"closed") {
+                ws_end(s, 1001, Py.text(c"server shutdown"))
+            } else {
+                if !flag(s, c"exchange") || flag(s, c"ws") { close(s) }
+            }
         }
         if flag(w, c"tasks") {
             let kw = Py.dict()
@@ -106,8 +110,14 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         for i in 0..Py.size(pending) {
             let _ = run(Py.arg(pending, i), c"cancel")
         }
+        if Py.size(pending) > 0 {
+            let kw = Py.dict()
+            set(kw, c"fs", pending)
+            set(kw, c"timeout", Py.num(1))
+            return Py.step(7, Py.named(aio(c"wait"), kw))
+        }
     }
-    if pc <= 4 {
+    if pc <= 4 || pc == 7 {
         let active = one(builtin(c"list"), run(get(w, c"active"), c"values"))
         for i in 0..Py.size(active) { close(Py.arg(active, i)) }
         if flag(w, c"lifespan") {

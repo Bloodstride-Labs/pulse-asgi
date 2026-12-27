@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse ASGI — A Blood server for Python</title>
+<meta name="description" content="Run FastAPI and Starlette on Pulse ASGI. Inspect the Blood source, Linux releases and raw server benchmarks.">
+<link rel="icon" href="mark.svg"><link rel="preload" as="font" type="font/woff2" crossorigin href="space.woff2">
+<link rel="stylesheet" href="style.css"><script defer src="pulse.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" href="#"><img src="mark.svg" alt="" width="42" height="42">Pulse <small>ASGI</small></a>
+<nav><a href="#start">Install</a><a href="#design">Architecture</a><a href="#benchmarks">Benchmarks</a></nav>
+<a class="git" href="https://github.com/Bloodstride-Labs/pulse-asgi">GitHub ↗</a>
+</header>
+<main>
+<section class="hero">
+<div class="art"><canvas aria-hidden="true"></canvas><button id="pause" aria-label="Pause animation">Ⅱ</button></div>
+<div class="copy">
+<div class="eyebrow"><i></i> v0.1.0a1 &nbsp; / &nbsp; Linux x86-64</div>
+<h1>Pulse<span>.</span></h1>
+<h2>ASGI in <em>Blood.</em></h2>
+<p>Run your FastAPI or Starlette application unchanged. One entry point for HTTP/1.1, streaming and WebSockets.</p>
+<div class="links"><a class="primary" href="#start">Get started <b>↓</b></a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a1">Release notes ↗</a></div>
+</div>
+</section>
+<div class="run"><span>01 &nbsp; / &nbsp; LAUNCH</span><code><strong>$</strong> pulse-asgi main:app --workers 2</code><button data-copy="pulse-asgi main:app --workers 2">Copy</button></div>
+<section id="start" class="section">
+<div class="eyebrow">01 &nbsp; / &nbsp; Quick start</div>
+<h2>Bring your app<span>.</span></h2>
+<p>The alpha wheel targets CPython 3.12 on Linux x86-64 with glibc 2.34 or newer. Install it inside your app’s virtual environment.</p>
+<div class="cmd"><code id="install">python -m pip install https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a1/pulse_asgi-0.1.0a1-cp312-cp312-manylinux_2_34_x86_64.whl</code><button data-install>Copy</button></div>
+<p>From the folder containing <code>main.py</code>, run <code>pulse-asgi main:app</code>. The listener binds to <code>127.0.0.1:8000</code> by default.</p>
+<a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi#deployment">Deployment and limits ↗</a>
+</section>
+<section class="section" id="design">
+<div class="eyebrow">02 &nbsp; / &nbsp; Architecture</div>
+<h2>Inside a request<span>.</span></h2>
+<div class="flow">
+<article><small>01 / RECEIVE</small><h3>Read the wire</h3><p>Blood feeds bytes to h11, builds the ASGI scope and handles WebSocket upgrades with wsproto.</p></article>
+<article><small>02 / DISPATCH</small><h3>Call Python</h3><p>The application runs in a task on the worker’s asyncio loop. Lifespan state follows each request.</p></article>
+<article><small>03 / RESPOND</small><h3>Control the flow</h3><p>Bounded input queues pause reads. A full transport write buffer suspends the sender until it drains.</p></article>
+</div>
+</section>
+<section id="benchmarks" class="section">
+<div class="eyebrow">03 &nbsp; / &nbsp; Benchmarks</div>
+<h2>Under load<span>.</span></h2>
+<p>Highest sampled requests per second with zero errors and p99 at or below 30 ms. One worker on one logical CPU. Short loopback measurements on a shared machine.</p>
+<div class="controls"><label>App <select id="framework"><option value="fast">FastAPI</option><option value="star">Starlette</option></select></label><label>Workload <select id="case"><option value="json">JSON</option><option value="upload">64 KiB upload</option><option value="stream">Streaming</option><option value="delay">Delayed I/O</option><option value="mixed">Mixed</option></select></label></div>
+<div id="results" aria-live="polite"></div>
+<p class="note">Each bar shows a measured point. Actual p99 values differ. The alpha is experimental and the Blood toolchain is pre-alpha.</p>
+<a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi/tree/HEAD/bench">Method, losses and raw samples ↗</a>
+</section>
+</main>
+<footer><a class="brand" href="#"><img src="mark.svg" alt="" width="34" height="34">Pulse</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/security">Security</a><a href="https://github.com/Bloodstride-Labs">Bloodstride Labs ↗</a></footer>
+</body></html>

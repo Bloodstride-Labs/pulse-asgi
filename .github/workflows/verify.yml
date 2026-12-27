@@ -1,0 +1,55 @@
+name: Verify
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install pinned Blood compiler
+        run: |
+          sh scripts/toolchain.sh
+          echo "$PWD/.work/blood" >> "$GITHUB_PATH"
+          clang --version
+      - name: Check native sources
+        working-directory: native
+        run: |
+          blood check
+          blood lint
+      - name: Package
+        run: |
+          python -m pip install build twine setuptools auditwheel patchelf -r bench/requirements.txt
+          python -m build
+          twine check dist/*
+          auditwheel repair dist/*.whl -w wheelhouse
+          python -m pip install wheelhouse/*.whl
+      - name: Clean installation and integration
+        run: |
+          sh scripts/clean.sh wheelhouse/*.whl
+          sh scripts/clean.sh dist/*.tar.gz
+          python setup.py build_ext --inplace
+          python -m pytest -q
+          python -m tests.soak --seconds 15
+      - name: Weekly extended soak
+        if: github.event_name == 'schedule' && matrix.python == '3.12'
+        run: python -m tests.soak --seconds 1800
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-cp${{ matrix.python }}
+          path: |
+            dist/*.tar.gz
+            wheelhouse/*.whl
