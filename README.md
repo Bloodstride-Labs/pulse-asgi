@@ -2,6 +2,8 @@
 
 # Pulse ASGI
 
+[![Star pulse-asgi on GitHub](https://img.shields.io/github/stars/Bloodstride-Labs/pulse-asgi?style=flat&label=Star%20on%20GitHub&color=ef4b37)](https://github.com/Bloodstride-Labs/pulse-asgi)
+
 Run FastAPI and Starlette applications with a server written in Blood. Pulse loads an ordinary Python `module:app`, starts an asyncio loop in each worker and speaks HTTP/1.1 and WebSockets.
 
 **Experimental alpha.** Linux x86-64, GIL-enabled CPython. The Blood compiler is pre-alpha. This release has no independent security audit or long-duration production validation.
@@ -82,3 +84,7 @@ The [measured candidate](https://github.com/Bloodstride-Labs/pulse-asgi/commit/4
 ## Development
 
 See [maintenance and build instructions](MAINTAINING.md) for the pinned Blood compiler and clean install gates. The [MIT license](LICENSE) applies to the project. See [notices](licenses/) for runtime licensing.
+
+## More from Bloodstride Labs
+
+If Pulse ASGI helps your work, [star the repository](https://github.com/Bloodstride-Labs/pulse-asgi) to find it again. [Explore the other tools](https://bloodstride-labs.vercel.app/#projects) or [follow Bloodstride Labs](https://github.com/Bloodstride-Labs) for new projects.

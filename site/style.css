@@ -67,3 +67,24 @@ p{font-size:18px;line-height:1.6;max-width:680px;color:var(--muted);margin:22px 
 .bar code{font-size:11px}
 .deltas code{font-size:11px}
 }
+
+/* The repository link is useful even when the optional count is unavailable. */
+a.github-star, .bar a.github-star {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:38px; padding:7px 12px; background:#ff49351a; border:1px solid #ff695555;
+  color:#fff1ea; border-radius:8px; font-size:14px;
+  font-weight:600; line-height:1.3; white-space:nowrap; text-decoration:none;
+}
+a.github-star:hover, .bar a.github-star:hover { color:white; border-color:#ff725e; background:#ff493534; }
+a.github-star:focus-visible { outline:3px solid #ff9e77; outline-offset:4px; }
+a.github-star svg { width:17px; height:17px; flex:none; fill:none; stroke:#ff896b; stroke-width:1.9; stroke-linejoin:round; }
+a.github-star:hover svg { fill:#ff896b; }
+a.github-star .star-count { color:#ffad97; padding-left:9px; border-left:1px solid #ff997450; font:600 13px/1.2 ui-monospace,monospace; }
+a.github-star .star-count[hidden] { display:none; }
+@media(max-width:760px) {
+  a.github-star, .bar a.github-star { font-size:13px; padding:7px 9px; gap:6px; }
+  a.github-star .star-count { padding-left:6px; }
+  header a.github-star .star-extra { display:none; }
+}
+
+a.github-star .star-extra{font:inherit;color:inherit;letter-spacing:normal;margin-left:-4px}
