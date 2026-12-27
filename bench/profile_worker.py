@@ -22,7 +22,7 @@ def worker():
     import h11, wsproto
     profiler = cProfile.Profile()
     target = Path(sys.argv[2])
-    sys.argv = ["pulse-asgi","bench.apps:star","--port","18571","--log-level","warning"]
+    sys.argv = ["pulse-asgi","bench.apps:"+sys.argv[3],"--port","18571","--log-level","warning"]
     profiler.runcall(main)
     stats = pstats.Stats(profiler).strip_dirs()
     with target.open("w", newline="") as f:
@@ -32,13 +32,15 @@ def worker():
             writer.writerow([file,line,re.sub(r"0x[0-9a-f]+","<addr>",name),cc,n,t,ct])
 
 
-async def profile(out):
+async def profile(out, focus=False):
     out.mkdir(parents=True,exist_ok=False)
     cpus = sorted(os.sched_getaffinity(0))
     os.sched_setaffinity(0,cpus[1:])
-    for case in ("json","upload","stream","mixed"):
-        target = out/(case+".csv")
-        proc = subprocess.Popen([sys.executable,"-m","bench.profile_worker","--worker",str(target)],
+    jobs = ([("star","delay"),("fast","delay"),("fast","mixed")] if focus else
+            [("star",case) for case in ("json","upload","stream","mixed")])
+    for app,case in jobs:
+        target = out/((app+"-" if focus else "")+case+".csv")
+        proc = subprocess.Popen([sys.executable,"-m","bench.profile_worker","--worker",str(target),app],
                                 preexec_fn=lambda: os.sched_setaffinity(0,{cpus[0]}))
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
@@ -52,7 +54,8 @@ async def profile(out):
                             break
                     except aiohttp.ClientConnectionError:
                         await asyncio.sleep(.01)
-                _,row=await measure(session,case,16,3,psutil.Process(proc.pid))
+                _,row=await measure(session,case,32 if focus else 16,3,psutil.Process(proc.pid))
+                row.update(app=app)
                 with (out/"runs.jsonl").open("a") as f:
                     print(json.dumps(row),file=f)
                 print(case,row["success"],row["errors"],flush=True)
@@ -67,4 +70,4 @@ if __name__=="__main__":
     if sys.argv[1]=="--worker":
         worker()
     else:
-        asyncio.run(profile(Path(sys.argv[1])))
+        asyncio.run(profile(Path(sys.argv[1]), "--focus" in sys.argv[2:]))

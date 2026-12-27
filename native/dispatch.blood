@@ -72,7 +72,8 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
         42 => headers_complete(s),
         43 => body_part(s, Py.arg(args, 2)),
         44 => parsed(s),
-        9 => reject(s, 504),
+        9 => wake(s, c"deadline", c"request_due", 9),
+        14 => wake(s, c"idle_handle", c"idle_due", 14),
         13 => { let _ = run(get(s, c"transport"), c"abort") },
         _ => { return invalid(c"unknown callback") }
     }

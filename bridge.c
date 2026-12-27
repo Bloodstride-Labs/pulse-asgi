@@ -124,6 +124,16 @@ Obj py_attr(Obj o, const char *s) {
     GUARD;
     return keep(PyObject_GetAttr(o,key));
 }
+// Call through the method descriptor without allocating a bound method.
+Obj py_method(Obj obj, const char *s, Obj arg) {
+    GUARD;
+    Obj name = literal(s,0);
+    GUARD;
+    return keep(arg ? PyObject_CallMethodOneArg(obj,name,arg)
+                    : PyObject_CallMethodNoArgs(obj,name));
+}
+Obj py_copy(Obj d) { GUARD; return keep(PyDict_Copy(d)); }
+int py_lt(Obj a, Obj b) { return !PyErr_Occurred() && PyObject_RichCompareBool(a,b,Py_LT)>0; }
 Obj py_kw(Obj f, Obj kw) {
     GUARD;
     Obj a = keep(PyTuple_New(0));

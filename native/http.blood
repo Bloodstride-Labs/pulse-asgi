@@ -168,26 +168,31 @@ priv fn launch(s: u64) needs { Py } {
         return
     }
     let target = get(x, c"target")
-    let parts = send_to(target, c"partition", Py.bytes(c"?"))
-    let raw = Py.arg(parts, 0)
-    let state = run(get(w, c"state"), c"copy")
+    let raw = target
+    let query = Py.bytes(c"")
+    if Py.contains(target, Py.bytes(c"?")) == 1 {
+        let parts = send_to(target, c"partition", Py.bytes(c"?"))
+        raw = Py.arg(parts, 0)
+        query = Py.arg(parts, 2)
+    }
+    // Only immutable metadata is shared. The app may mutate its ASGI
+    // versions dictionary, request headers and shallow copy of lifespan state.
+    let spec = Py.copy_dict(get(s, c"base"))
+    set(spec, c"asgi", Py.copy_dict(get(spec, c"asgi")))
+    set(spec, c"state", Py.copy_dict(get(w, c"state")))
     let upgrade = flag(x, c"upgrade")
-    let spec = if upgrade { make_scope(c"websocket", state) } else { make_scope(c"http", state) }
     let path = if Py.contains(raw, Py.bytes(c"%")) == 1 || Py.truth(run(raw, c"isascii")) == 0 {
         one(symbol(c"urllib.parse", c"unquote"), raw)
     } else { run(raw, c"decode") }
     set(spec, c"path", path)
     set(spec, c"raw_path", raw)
-    set(spec, c"query_string", Py.arg(parts, 2))
-    set(spec, c"root_path", Py.text(c""))
+    set(spec, c"query_string", query)
     set(spec, c"headers", get(x, c"headers"))
     set(spec, c"http_version", get(x, c"version"))
-    set(spec, c"client", get(s, c"client"))
-    set(spec, c"server", get(s, c"server"))
     if upgrade {
+        set(spec, c"type", Py.text(c"websocket"))
         upgrade_ws(s, spec, get(x, c"headers"), target)
     } else {
-        set(spec, c"scheme", Py.text(c"http"))
         let method = get(x, c"method")
         set(spec, c"method", run(method, c"decode"))
         if eq(method, Py.bytes(c"HEAD")) { set(x, c"head", Py.yes(1)) }
@@ -240,7 +245,7 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
             if flag(s, c"idle") { timer(s, c"reader", 7, get(w, c"read_timeout")) }
         } else {
             set(s, c"head_bytes", Py.num(0))
-            timer(s, c"reader", 0, 0)
+            if flag(s, c"reader") { timer(s, c"reader", 0, 0) }
         }
     }
     set(s, c"idle", Py.yes(0))
