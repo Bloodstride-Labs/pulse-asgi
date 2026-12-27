@@ -55,11 +55,6 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         let reactor = call(aio(c"get_running_loop"))
         set(w, c"loop", reactor)
         set(w, c"clock", Py.attr(reactor, c"time"))
-        if !flag(w, c"no_cork") {
-            set(w, c"tcp", symbol(c"socket", c"IPPROTO_TCP"))
-            set(w, c"cork", symbol(c"socket", c"TCP_CORK"))
-            set(w, c"burst_interval", one(builtin(c"float"), Py.text(c"0.002")))
-        }
         set(w, c"call_at", Py.attr(reactor, c"call_at"))
         set(w, c"eager", aio(c"eager_task_factory"))
         set(w, c"invoke", binding(c"_invoke"))

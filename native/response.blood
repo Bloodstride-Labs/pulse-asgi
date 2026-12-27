@@ -148,38 +148,35 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     let more = flag(msg, c"more_body")
     let body = if flag(x, c"head") { Py.bytes(c"") } else { field(msg, c"body", Py.bytes(c"")) }
     let size = Py.size(body)
-    let remaining = Py.integer(get(x, c"remaining"))
-    if remaining >= 0 {
-        if size > remaining || (!more && size != remaining) {
-            let _ = invalid(c"body does not match response content-length")
-            return
+    let chunked = flag(x, c"chunked")
+    if !chunked {
+        let remaining = Py.integer(get(x, c"remaining"))
+        if remaining >= 0 {
+            if size > remaining || (!more && size != remaining) {
+                let _ = invalid(c"body does not match response content-length")
+                return
+            }
+            if more { set(x, c"remaining", Py.num(remaining - size)) }
         }
-        if more { set(x, c"remaining", Py.num(remaining - size)) }
     }
     if more && !flag(x, c"streaming") {
         let w = get(s, c"worker")
         set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) + 1))
         set(x, c"streaming", Py.yes(1))
     }
-    let chunked = flag(x, c"chunked")
     let prefix = get(x, c"prefix")
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
-        if more && prefix == Py.nil() && size > 0 {
-            if !flag(x, c"burst_attempted") && size <= 4096 { begin_burst(s, x) }
-            let chunk = Py.triple(size_line(x, size), body, Py.bytes(c"\r\n"))
-            write(s, send_to(Py.bytes(c""), c"join", chunk))
-            return
-        }
-        let parts = Py.list()
-        if prefix != Py.nil() { append(parts, prefix) }
         if size > 0 {
-            append(parts, size_line(x, size))
-            append(parts, body)
-            append(parts, Py.bytes(c"\r\n"))
+            let line = size_line(x, size)
+            let head = if prefix == Py.nil() { line } else { Py.add(prefix, line) }
+            let tail = if more { Py.bytes(c"\r\n") } else { Py.bytes(c"\r\n0\r\n\r\n") }
+            write(s, Py.concat3(head, body, tail))
+        } else {
+            // Empty intermediate events do not terminate a chunked response.
+            let tail = if more { Py.bytes(c"") } else { Py.bytes(c"0\r\n\r\n") }
+            write(s, if prefix == Py.nil() { tail } else { Py.add(prefix, tail) })
         }
-        if !more { append(parts, Py.bytes(c"0\r\n\r\n")) }
-        write(s, send_to(Py.bytes(c""), c"join", parts))
     } else {
         if prefix == Py.nil() {
             write(s, body)
@@ -193,10 +190,7 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
         }
     }
     if !more {
-        if flag(x, c"streaming") {
-            flush_burst(s)
-            end_stream(get(s, c"worker"), x)
-        }
+        if flag(x, c"streaming") { end_stream(get(s, c"worker"), x) }
         set(x, c"finished", Py.yes(1))
         if flag(x, c"inbox") { disconnect(x, 0) }
     }

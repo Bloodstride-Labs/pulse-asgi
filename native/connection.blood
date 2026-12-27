@@ -41,7 +41,6 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
 
 priv fn close(s: u64) needs { Py } {
     if !flag(s, c"closed") {
-        flush_burst(s)
         set(s, c"closed", Py.yes(1))
         timer(s, c"reader", 0, 0)
         timer(s, c"deadline", 0, 0)
@@ -51,7 +50,7 @@ priv fn close(s: u64) needs { Py } {
 }
 
 priv fn write(s: u64, bytes: u64) needs { Py } {
-    if Py.truth(bytes) == 1 { let _ = send_to(get(s, c"transport"), c"write", bytes) }
+    if Py.truth(bytes) == 1 { let _ = one(get(s, c"write"), bytes) }
 }
 
 priv fn reject(s: u64, code: i64) needs { Py } {
@@ -74,6 +73,8 @@ priv fn reject(s: u64, code: i64) needs { Py } {
 priv fn connected(s: u64, transport: u64) needs { Py } {
     let w = get(s, c"worker")
     set(s, c"transport", transport)
+    set(s, c"write", Py.attr(transport, c"write"))
+    set(s, c"on_done", callback(12, s))
     set(s, c"exchange", Py.dict())
     let active = get(w, c"active")
     if flag(w, c"stopping") || Py.size(active) >= Py.integer(get(w, c"limit")) || Py.size(get(w, c"tasks")) >= Py.integer(get(w, c"limit")) {
@@ -85,10 +86,6 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let _ = run(ready, c"set")
     set(s, c"ready", ready)
     let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
-    if flag(w, c"cork") {
-        let sock = send_to(transport, c"get_extra_info", Py.text(c"socket"))
-        if sock != Py.nil() { set(s, c"sockopt", Py.attr(sock, c"setsockopt")) }
-    }
     set(s, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
     set(s, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
     let base = make_scope(c"http", Py.nil())
@@ -122,14 +119,14 @@ priv fn lost(s: u64) needs { Py } {
     let _ = two(Py.attr(get(w, c"active"), c"pop"), get(s, c"transport"), Py.nil())
     // The parser owns callbacks bound to s. Release it at transport teardown.
     set(s, c"http", Py.nil())
+    set(s, c"on_done", Py.nil())
+    set(s, c"write", Py.nil())
     set(s, c"pipeline", Py.nil())
     set(s, c"parsing", Py.nil())
     set(s, c"closed", Py.yes(1))
     timer(s, c"reader", 0, 0)
     timer(s, c"deadline", 0, 0)
     timer(s, c"idle_handle", 0, 0)
-    timer(s, c"flush", 0, 0)
-    set(s, c"sockopt", Py.nil())
     timer(s, c"drain", 0, 0)
     if flag(s, c"ready") { let _ = run(get(s, c"ready"), c"set") }
     let x = get(s, c"exchange")
@@ -162,7 +159,7 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
     set(x, c"connection", s)
-    set(x, c"scope", spec)
+    if flag(w, c"access_log") || flag(s, c"ws") { set(x, c"scope", spec) }
     if flag(s, c"ws") {
         set(x, c"inbox", call(aio(c"Queue")))
         set(x, c"ws", Py.yes(1))
@@ -188,7 +185,7 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
         return
     }
     let _ = send_to(get(w, c"tasks"), c"add", task)
-    let _ = send_to(task, c"add_done_callback", callback(12, x))
+    let _ = send_to(task, c"add_done_callback", get(s, c"on_done"))
 }
 
 priv fn completed(x: u64, task: u64) needs { Py } {

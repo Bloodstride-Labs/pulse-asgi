@@ -101,11 +101,35 @@ Obj py_str(const char *s) { GUARD; return literal(s,0); }
 Obj py_bytes(const char *s) { GUARD; return literal(s,1); }
 Obj py_dict(void) { GUARD; return keep(PyDict_New()); }
 Obj py_list(void) { GUARD; return keep(PyList_New(0)); }
+Obj py_method(Obj, const char *, Obj);
 void py_append(Obj a, Obj item) {
     if (!PyErr_Occurred()) PyList_Append(a,item);
 }
 Obj py_pair(Obj a, Obj b) { GUARD; return keep(PyTuple_Pack(2,a,b)); }
-Obj py_triple(Obj a, Obj b, Obj c) { GUARD; return keep(PyTuple_Pack(3,a,b,c)); }
+// Concatenate three immutable byte strings with one allocation. Preserve
+// bytes.join semantics for bytes-like objects such as memoryview.
+Obj py_concat3(Obj a, Obj b, Obj c) {
+    GUARD;
+    if (!(PyBytes_CheckExact(a) && PyBytes_CheckExact(b) && PyBytes_CheckExact(c))) {
+        Obj seq = keep(PyTuple_Pack(3,a,b,c));
+        GUARD;
+        Obj empty = keep(PyBytes_FromStringAndSize("",0));
+        GUARD;
+        return py_method(empty, "join", seq);
+    }
+    Py_ssize_t x=PyBytes_GET_SIZE(a), y=PyBytes_GET_SIZE(b), z=PyBytes_GET_SIZE(c);
+    if (x>PY_SSIZE_T_MAX-y || x+y>PY_SSIZE_T_MAX-z) {
+        PyErr_SetString(PyExc_OverflowError,"combined byte strings too long");
+        return Py_None;
+    }
+    Obj result = PyBytes_FromStringAndSize(NULL,x+y+z);
+    if (!result) return Py_None;
+    char *out = PyBytes_AS_STRING(result);
+    memcpy(out,PyBytes_AS_STRING(a),x);
+    memcpy(out+x,PyBytes_AS_STRING(b),y);
+    memcpy(out+x+y,PyBytes_AS_STRING(c),z);
+    return keep(result);
+}
 static Obj lookup(Obj d, const char *s) {
     GUARD;
     if (!PyDict_Check(d)) { PyErr_SetString(PyExc_TypeError,"expected dict"); return Py_None; }

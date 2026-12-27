@@ -37,7 +37,6 @@ def main():
         p.add_argument("--" + key, type=seconds, default=default)
     p.add_argument("--no-lifespan", action="store_false", dest="lifespan")
     p.add_argument("--access-log", action="store_true")
-    p.add_argument("--no-cork", action="store_true", help="disable TCP packet coalescing for streaming bursts")
     p.add_argument("--log-level", choices=["info", "warning", "error"], default="info")
     p.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     args = p.parse_args()

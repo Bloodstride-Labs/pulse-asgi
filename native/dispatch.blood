@@ -23,7 +23,10 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
         return deliver(s, pc, v)
     }
     if op == 12 {
-        completed(s, arg)
+        // HTTP exchanges on one connection are serialized. A stale done
+        // notification must never finish a subsequent exchange.
+        let x = get(s, c"exchange")
+        if get(x, c"task") == arg { completed(x, arg) }
         return 0
     }
     if op == 22 {
@@ -48,7 +51,6 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
         2 => incoming(s, arg),
         3 => lost(s),
         4 => {
-            flush_burst(s)
             set(s, c"blocked", Py.yes(1))
             let _ = run(get(s, c"ready"), c"clear")
             timer(s, c"drain", 13, get(get(s, c"worker"), c"write_timeout"))
@@ -75,7 +77,6 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
         9 => wake(s, c"deadline", c"request_due", 9),
         14 => wake(s, c"idle_handle", c"idle_due", 14),
         13 => { let _ = run(get(s, c"transport"), c"abort") },
-        15 => flush_burst(s),
         _ => { return invalid(c"unknown callback") }
     }
     0
