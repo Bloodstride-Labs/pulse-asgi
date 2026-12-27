@@ -88,3 +88,8 @@ a.github-star .star-count[hidden] { display:none; }
 }
 
 a.github-star .star-extra{font:inherit;color:inherit;letter-spacing:normal;margin-left:-4px}
+
+.deltas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.deltas>div{display:grid;gap:7px;align-content:start;border-top:1px solid #432726;padding-top:14px}
+.deltas small{color:#dbbbb5}
+@media(max-width:430px){.deltas{grid-template-columns:repeat(2,minmax(0,1fr))}}
