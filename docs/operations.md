@@ -22,6 +22,25 @@ PrivateTmp=true
 LimitNOFILE=4096
 ```
 
+## Budgeting connections across workers
+
+Connection limits and app resources such as database pools are per process. Each worker imports its own app and no cross-worker state is shared, so every budget multiplies by the worker count.
+
+With the unit above (`--workers 2 --limit 128`), each worker accepts up to 128 connections and active tasks, so the nominal total is 2 × 128 = 256. If the app also opens a pool of ten database connections in each worker, the database sees up to 2 × 10 = 20 connections from this service.
+
+| Budget | Per worker | Workers | Nominal total |
+|---|---:|---:|---:|
+| Pulse connections (--limit) | 128 | 2 | 256 |
+| Database pool (app setting) | 10 | 2 | 20 |
+
+The two budgets are independent. `--limit` caps connections and active tasks per worker (503 when full) but says nothing about how many of those tasks can use the database at once. With 128 admitted tasks and a pool of ten, at most ten tasks per worker hold a database connection at a time and the rest wait on the pool, so size the pool for the database's own connection budget divided by the worker count, not for `--limit`.
+
+Nominal totals are not a distribution guarantee. Workers share the address through SO_REUSEPORT and the kernel decides which worker receives each connection, so load can be uneven. One worker can reach its 128 limit and return 503s while the other still has room, and a busy worker can exhaust its own pool of ten while the other worker's pool sits idle. There is no shared pool or cross-worker borrowing.
+
+From the Defaults table below, `--workers` defaults to 1 and `--limit` defaults to 512 connections per worker, so raising workers without lowering `--limit` or per-worker pools multiplies both budgets. For example, four workers at the default limit admit a nominal 2048 connections.
+
+In the example above, the database must allow at least 20 connections for this service alone, and a load test that opens 200 connections may still see 503s if more than 128 of them land on one worker.
+
 ## TLS and WebSockets
 
 Terminate HTTPS at a reverse proxy on the same host. Bind the worker to loopback. A minimal Caddy configuration for a domain you control is
