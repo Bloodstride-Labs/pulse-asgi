@@ -13,6 +13,21 @@ APP = "tests.test_exchange_reuse:application"
 async def application(scope, receive, send):
     path = scope["path"]
     await asyncio.sleep(0)
+    if path.startswith("/interleave/"):
+        key = path.rsplit("/",1)[1].encode()
+        await send({"type":"http.response.start","status":200})
+        for block in (key,b"second-"+key):
+            await send({"type":"http.response.body","body":block,"more_body":True})
+        event = await receive()
+        await send({"type":"http.response.body","body":event["body"]+key})
+        return
+    if path == "/burst":
+        await send({"type":"http.response.start","status":200})
+        for i in range(90):
+            data = bytes([i]) * (1, 4096, 4097, 0, 1300)[i%5]
+            await send({"type":"http.response.body","body":data,"more_body":True})
+        await send({"type":"http.response.body"})
+        return
     if path == "/duplex":
         await send({"type":"http.response.start","status":200})
         await send({"type":"http.response.body","body":b"first","more_body":True})
@@ -90,3 +105,40 @@ def test_intermediate_chunk_is_not_held_until_end():
                 assert f.read(19)==b"5\r\nfirst\r\n4\r\nnext\r\n"
                 sock.sendall(b"ok")
                 assert f.read()==b"2\r\nok\r\n0\r\n\r\n"
+
+
+def test_concurrent_connections_never_mix_stream_bytes():
+    from contextlib import ExitStack
+    with server(APP,"--no-lifespan") as (port,_), ExitStack() as stack:
+        clients = []
+        for i in range(8):
+            key = f"{i:02d}".encode()
+            sock = stack.enter_context(dial(port))
+            sock.sendall(b"POST /interleave/"+key+b" HTTP/1.1\r\nHost: x\r\n"
+                         b"Content-Length: 1\r\nConnection: close\r\n\r\n")
+            clients.append((sock,key))
+        for sock,key in reversed(clients):
+            f=stack.enter_context(sock.makefile("rb"))
+            assert f.readline().startswith(b"HTTP/1.1 200")
+            while True:
+                line=f.readline()
+                assert line
+                if line==b"\r\n":
+                    break
+            assert f.read(7)==b"2\r\n"+key+b"\r\n"
+            assert f.read(14)==b"9\r\nsecond-"+key+b"\r\n"
+            sock.sendall(b"!")
+            assert f.read()==b"3\r\n!"+key+b"\r\n0\r\n\r\n"
+
+
+def test_fragment_order_around_small_and_large_sends():
+    with server(APP,"--no-lifespan") as (port,_):
+        client=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
+        try:
+            client.request("GET","/burst")
+            first=client.getresponse()
+            assert first.read()==b"".join(bytes([i])*(1,4096,4097,0,1300)[i%5] for i in range(90))
+            client.request("GET","/after")
+            assert client.getresponse().read()==b"/after"
+        finally:
+            client.close()
