@@ -1,4 +1,7 @@
 * text=auto eol=lf
 *.gz binary
+bench/optimization/**/*.csv.gz linguist-generated=true
+bench/optimization/**/*.csv linguist-generated=true
+bench/optimization/**/*.jsonl linguist-generated=true
 *.woff2 binary
 *.blood linguist-language=Blood

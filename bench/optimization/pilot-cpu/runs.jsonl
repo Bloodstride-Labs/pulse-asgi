@@ -1,0 +1,4 @@
+{"case": "json", "concurrency": 16, "seconds": 3.0021918339989497, "success": 12885, "errors": 0, "rps": 4291.864315291622, "p99_ms": 9.186, "cpu_pct": 82.60631355780535, "rss_mib": 56.95703125}
+{"case": "upload", "concurrency": 16, "seconds": 3.0025674749995233, "success": 6639, "errors": 0, "rps": 2211.1076787711672, "p99_ms": 15.858, "cpu_pct": 80.9307374516333, "rss_mib": 57.67578125}
+{"case": "stream", "concurrency": 16, "seconds": 3.001645359001486, "success": 5399, "errors": 0, "rps": 1798.6801751276862, "p99_ms": 16.461, "cpu_pct": 96.94682922062543, "rss_mib": 57.12109375}
+{"case": "mixed", "concurrency": 16, "seconds": 3.0134050079996086, "success": 7819, "errors": 0, "rps": 2594.7391669035865, "p99_ms": 16.952, "cpu_pct": 86.9448345988924, "rss_mib": 57.76171875}

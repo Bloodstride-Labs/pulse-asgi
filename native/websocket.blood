@@ -15,7 +15,7 @@ priv fn upgrade_ws(s: u64, spec: u64, headers: u64, target: u64) needs { Py } {
     set(s, c"ws", channel)
     set(spec, c"scheme", Py.text(c"ws"))
     set(spec, c"subprotocols", Py.attr(opening, c"subprotocols"))
-    set(s, c"pending", Py.arg(Py.attr(get(s, c"http"), c"trailing_data"), 0))
+    // incoming retained the unread bytes at the parser upgrade offset.
     timer(s, c"reader", 0, 0)
     pause(s)
     start_app(s, spec)

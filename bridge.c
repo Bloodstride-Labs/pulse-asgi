@@ -8,8 +8,13 @@ extern int blood_last_trap_code(void);
 
 // Every handle is valid until this entry returns. Each nested call owns its
 // own roots so reentrant Python calls cannot invalidate the caller's borrows.
+// The keys are static Blood C-string literals. Cache only those literals,
+// never values received from a peer. Module state owns the strong references.
+typedef struct { const char *key; PyObject *value; } Literal;
+typedef struct { Literal text[1024], bytes[256]; } Literals;
 typedef struct {
-    PyObject *small[96], **refs;
+    Literals *cache;
+    PyObject *small[128], **refs;
     size_t len, cap;
 } Frame;
 static _Thread_local Frame *frame;
@@ -29,9 +34,20 @@ static Obj keep(Obj o) {
     return o;
 }
 #define GUARD if (PyErr_Occurred()) return Py_None
-Obj py_arg(Obj a, int64_t i) { GUARD; return keep(PySequence_GetItem(a,i)); }
+Obj py_arg(Obj a, int64_t i) {
+    GUARD;
+    // Tuples are immutable and their owner is rooted for the entire callback.
+    if (PyTuple_CheckExact(a) && i >= 0 && i < PyTuple_GET_SIZE(a)) return PyTuple_GET_ITEM(a,i);
+    return keep(PySequence_GetItem(a,i));
+}
 Obj py_num(int64_t i) { GUARD; return keep(PyLong_FromLongLong(i)); }
-Obj py_step(int64_t i, Obj v) { GUARD; return keep(Py_BuildValue("(LO)", (long long)i, v)); }
+Obj py_step(int64_t i, Obj v) {
+    GUARD;
+    if (i == 0 && v == Py_None) return Py_None;
+    Obj step = py_num(i);
+    GUARD;
+    return keep(PyTuple_Pack(2,step,v));
+}
 Obj py_call(Obj f, Obj a, Obj b, Obj c, Obj d) {
     GUARD;
     Obj args[] = {a,b,c,d};
@@ -39,27 +55,75 @@ Obj py_call(Obj f, Obj a, Obj b, Obj c, Obj d) {
 }
 
 Obj py_nil(void) { return Py_None; }
-Obj py_mod(const char *s) { GUARD; return keep(PyImport_ImportModule(s)); }
+static Obj literal(const char *s, int bytes) {
+    uintptr_t k = (uintptr_t)s;
+    size_t pos = (k ^ (k >> 7) ^ (k >> 13)) & (bytes ? 255 : 1023);
+    Literal *table = bytes ? frame->cache->bytes : frame->cache->text;
+    // No eviction. Existing borrows remain valid across reentrant callbacks.
+    for (int i = 0; i < 8; i++) {
+        Literal *slot = &table[(pos+i) & (bytes ? 255 : 1023)];
+        if (slot->key == s) return slot->value;
+        if (!slot->key) {
+            Obj o = bytes ? PyBytes_FromString(s) : PyUnicode_InternFromString(s);
+            if (!o) return Py_None;
+            slot->value = o;
+            slot->key = s;
+            return o;
+        }
+    }
+    return keep(bytes ? PyBytes_FromString(s) : PyUnicode_FromString(s));
+}
+Obj py_mod(const char *s) {
+    GUARD;
+    Obj name = literal(s,0);
+    GUARD;
+    Obj m = PyDict_GetItemWithError(PyImport_GetModuleDict(),name);
+    if (m) return keep(Py_NewRef(m));
+    GUARD;
+    return keep(PyImport_ImportModule(s));
+}
+Obj py_format(Obj fmt, Obj value) { GUARD; return keep(PyNumber_Remainder(fmt,value)); }
+// Pass a read-only byte span to Blood only for the duration of the call.
+int64_t py_visit(Obj data, int64_t (*visit)(const unsigned char *, size_t)) {
+    if (PyErr_Occurred()) return -1;
+    if (!PyBytes_Check(data)) {
+        PyErr_SetString(PyExc_TypeError,"expected bytes");
+        return -1;
+    }
+    return visit((const unsigned char *)PyBytes_AS_STRING(data), PyBytes_GET_SIZE(data));
+}
 Obj py_next(Obj it) { GUARD; Obj x = PyIter_Next(it); return x ? keep(x) : Py_None; }
 int py_contains(Obj a, Obj b) { return !PyErr_Occurred() && PySequence_Contains(a,b)>0; }
 Obj py_add(Obj a, Obj b) { GUARD; return keep(PyNumber_Add(a,b)); }
 Obj py_slice(Obj a, int64_t n, int64_t m) { GUARD; return keep(PySequence_GetSlice(a,n,m)); }
 Obj py_bool(int v) { return v ? Py_True : Py_False; }
-Obj py_str(const char *s) { GUARD; return keep(PyUnicode_FromString(s)); }
-Obj py_bytes(const char *s) { GUARD; return keep(PyBytes_FromString(s)); }
+Obj py_str(const char *s) { GUARD; return literal(s,0); }
+Obj py_bytes(const char *s) { GUARD; return literal(s,1); }
 Obj py_dict(void) { GUARD; return keep(PyDict_New()); }
 Obj py_list(void) { GUARD; return keep(PyList_New(0)); }
+void py_append(Obj a, Obj item) {
+    if (!PyErr_Occurred()) PyList_Append(a,item);
+}
 Obj py_pair(Obj a, Obj b) { GUARD; return keep(PyTuple_Pack(2,a,b)); }
 Obj py_get(Obj d, const char *s) {
     GUARD;
     if (!PyDict_Check(d)) { PyErr_SetString(PyExc_TypeError,"expected dict"); return Py_None; }
-    Obj v = PyDict_GetItemString(d,s);
+    Obj key = literal(s,0);
+    GUARD;
+    Obj v = PyDict_GetItemWithError(d,key);
     return v ? keep(Py_NewRef(v)) : Py_None;
 }
 void py_set(Obj d, const char *s, Obj v) {
-    if (!PyErr_Occurred()) PyDict_SetItemString(d,s,v);
+    if (PyErr_Occurred()) return;
+    Obj key = literal(s,0);
+    if (!PyErr_Occurred()) PyDict_SetItem(d,key,v);
 }
-Obj py_attr(Obj o, const char *s) { GUARD; return keep(PyObject_GetAttrString(o,s)); }
+Obj py_attr(Obj o, const char *s) {
+    GUARD;
+    Obj key = literal(s,0);
+    GUARD;
+    return keep(PyObject_GetAttr(o,key));
+}
 Obj py_kw(Obj f, Obj kw) {
     GUARD;
     Obj a = keep(PyTuple_New(0));
@@ -86,7 +150,11 @@ static Obj dispatch(Obj self, Obj args) {
     if (PyTuple_GET_SIZE(args)<1) return PyErr_Format(PyExc_TypeError,"missing operation");
     long op = PyLong_AsLong(PyTuple_GET_ITEM(args,0));
     if (PyErr_Occurred()) return NULL;
-    Frame local = {.refs=local.small, .cap=96}, *outer = frame;
+    Frame local, *outer = frame;
+    local.cache = PyModule_GetState(self);
+    local.refs = local.small;
+    local.len = 0;
+    local.cap = sizeof(local.small)/sizeof(*local.small);
     frame = &local;
     Obj ret = (Obj)(uintptr_t)pulse_dispatch(op,(uintptr_t)args);
     int trap = blood_last_trap_code();
@@ -101,5 +169,14 @@ static PyMethodDef methods[] = {
     {"dispatch",dispatch,METH_VARARGS,"Invoke a Blood callback."},
     {NULL,NULL,0,NULL}
 };
-static struct PyModuleDef mod = {PyModuleDef_HEAD_INIT,"_native",NULL,-1,methods};
+static void free_literals(void *m) {
+    Literals *cache = PyModule_GetState((Obj)m);
+    if (!cache) return;
+    for (size_t i=0; i<1024; i++) Py_XDECREF(cache->text[i].value);
+    for (size_t i=0; i<256; i++) Py_XDECREF(cache->bytes[i].value);
+}
+static struct PyModuleDef mod = {
+    PyModuleDef_HEAD_INIT,"_native",NULL,sizeof(Literals),methods,
+    .m_free=free_literals
+};
 PyMODINIT_FUNC PyInit__native(void) { return PyModule_Create(&mod); }

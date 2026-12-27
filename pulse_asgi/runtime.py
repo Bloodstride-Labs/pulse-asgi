@@ -10,7 +10,10 @@ logger = logging.getLogger("pulse")
 async def _drive(op, state, value=None):
     pc, error = 0, None
     while True:
-        pc, result = dispatch(op, state, pc, value, error)
+        step = dispatch(op, state, pc, value, error)
+        if step is None:
+            return
+        pc, result = step
         if not pc:
             return result
         try:
@@ -28,6 +31,14 @@ def _callback(op, state, *args):
         return dispatch(op, state, *args)
     except Exception as exc:
         return dispatch(99, state, exc)
+
+
+class ParserCallbacks:
+    """Bind the parser's synchronous callback signatures to Blood."""
+    def __init__(self, state):
+        for op, name in enumerate(("on_url", "on_header", "on_headers_complete",
+                                   "on_body", "on_message_complete"), 40):
+            setattr(self, name, partial(dispatch, op, state))
 
 
 class Protocol(asyncio.Protocol):

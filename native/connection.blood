@@ -25,7 +25,8 @@ priv fn write(s: u64, bytes: u64) needs { Py } {
 }
 
 priv fn reject(s: u64, code: i64) needs { Py } {
-    if !flag(s, c"closed") && !flag(get(s, c"exchange"), c"started") {
+    let x = get(s, c"exchange")
+    if !flag(s, c"closed") && (!flag(x, c"started") || flag(x, c"prefix")) {
         let line = match code {
             408 => Py.bytes(c"HTTP/1.1 408 Request Timeout\r\n"),
             413 => Py.bytes(c"HTTP/1.1 413 Content Too Large\r\n"),
@@ -54,7 +55,10 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let _ = run(ready, c"set")
     set(s, c"ready", ready)
     let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
-    set(s, c"http", two(http(c"Connection"), http(c"SERVER"), Py.num(16384)))
+    set(s, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
+    set(s, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
+    set(s, c"pipeline", Py.list())
+    set(s, c"http", one(symbol(c"httptools", c"HttpRequestParser"), one(binding(c"ParserCallbacks"), s)))
     timer(s, c"reader", 7, get(w, c"read_timeout"))
 }
 
@@ -70,12 +74,16 @@ priv fn disconnect(x: u64, code: i64) needs { Py } {
         set(e, c"reason", field(x, c"reason", Py.text(c"")))
     }
     set(x, c"disconnect", e)
-    queue_event(x, e)
+    if flag(x, c"inbox") { queue_event(x, e) }
 }
 
 priv fn lost(s: u64) needs { Py } {
     let w = get(s, c"worker")
     let _ = two(Py.attr(get(w, c"active"), c"pop"), get(s, c"transport"), Py.nil())
+    // The parser owns callbacks bound to s. Release it at transport teardown.
+    set(s, c"http", Py.nil())
+    set(s, c"pipeline", Py.nil())
+    set(s, c"parsing", Py.nil())
     set(s, c"closed", Py.yes(1))
     timer(s, c"reader", 0, 0)
     timer(s, c"deadline", 0, 0)
@@ -103,7 +111,7 @@ priv fn resume(s: u64) needs { Py } {
     if flag(s, c"paused") && !flag(s, c"closed") {
         set(s, c"paused", Py.yes(0))
         let _ = run(get(s, c"transport"), c"resume_reading")
-        let _ = send_to(get(get(s, c"worker"), c"loop"), c"call_soon", callback(8, s))
+        if flag(s, c"ws") { let _ = send_to(get(get(s, c"worker"), c"loop"), c"call_soon", callback(8, s)) }
     }
 }
 
@@ -111,9 +119,9 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
     set(x, c"connection", s)
-    set(x, c"inbox", call(aio(c"Queue")))
     set(x, c"scope", spec)
     if flag(s, c"ws") {
+        set(x, c"inbox", call(aio(c"Queue")))
         set(x, c"ws", Py.yes(1))
         queue_event(x, event(c"websocket.connect"))
     }
@@ -142,30 +150,43 @@ priv fn completed(x: u64, task: u64) needs { Py } {
         reject(s, 500)
         return
     }
-    let h = get(s, c"http")
-    if flag(s, c"ws") || flag(w, c"stopping") || Py.attr(h, c"our_state") != http(c"DONE") || Py.attr(h, c"their_state") != http(c"DONE") {
+    if flag(s, c"ws") || flag(w, c"stopping") || !flag(x, c"ended") || !flag(x, c"keep") {
         close(s)
         return
     }
-    let _ = run(h, c"start_next_cycle")
-    set(s, c"exchange", Py.dict())
-    set(s, c"idle", Py.yes(1))
-    timer(s, c"reader", 7, get(w, c"keep_alive"))
-    resume(s)
-    pump(s)
+    let pending = get(s, c"pipeline")
+    if Py.size(pending) > 0 {
+        set(s, c"exchange", send_to(pending, c"pop", Py.num(0)))
+        if Py.size(pending) == 0 { resume(s) }
+        launch(s)
+    } else {
+        set(s, c"exchange", Py.dict())
+        let partial = get(s, c"parsing") != Py.nil()
+        let duration = if partial { get(w, c"read_timeout") } else { get(w, c"keep_alive") }
+        set(s, c"idle", Py.yes(1))
+        timer(s, c"reader", 7, duration)
+        resume(s)
+    }
 }
 
 priv fn receive(x: u64, pc: i64, value: u64) -> u64 needs { Py } {
     let s = get(x, c"connection")
     if pc == 0 {
         if flag(x, c"disconnect") { return done(get(x, c"disconnect")) }
-        // Queue.get is cancellable, including when Starlette probes for disconnect.
-        if !flag(x, c"ws") && Py.truth(Py.attr(get(s, c"http"), c"they_are_waiting_for_100_continue")) == 1 {
-            reply(s, http(c"InformationalResponse"), Py.num(100), Py.list())
+        if flag(x, c"finished") && !flag(x, c"ws") { return done(event(c"http.disconnect")) }
+        let buf = get(x, c"buffer")
+        if buf != Py.nil() {
+            set(x, c"buffer", Py.nil())
+            return done(input_event(buf, get(x, c"more")))
         }
+        if flag(x, c"expect") && !flag(x, c"started") && !flag(x, c"ended") && !flag(x, c"bytes") {
+            write(s, Py.bytes(c"HTTP/1.1 100 Continue\r\n\r\n"))
+            set(x, c"expect", Py.yes(0))
+        }
+        if get(x, c"inbox") == Py.nil() { set(x, c"inbox", call(aio(c"Queue"))) }
         return Py.step(1, run(get(x, c"inbox"), c"get"))
     }
-    if !flag(x, c"ended") && Py.integer(run(get(x, c"inbox"), c"qsize")) < 8 { resume(s) }
+    if !flag(s, c"pipeline") && Py.integer(run(get(x, c"inbox"), c"qsize")) < 8 { resume(s) }
     done(value)
 }
 

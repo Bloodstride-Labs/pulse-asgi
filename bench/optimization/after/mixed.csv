@@ -1,0 +1,547 @@
+file,line,name,primitive,calls,self_s,inclusive_s
+~,0,<built-in method pulse_asgi._native.dispatch>,47740,47740,1.0566081950000001,1.092937362
+runners.py,86,run,1,1,0.565166138,3.041050885
+responses.py,253,stream_response,17145,17145,0.08509599400000001,0.5642946670000001
+routing.py,265,matches,19039,19039,0.076044052,0.142209788
+_exception_handler.py,34,sender,30464,60928,0.06046887,0.6165922570000001
+routing.py,699,app,24789,24789,0.059115523,1.6109919490000002
+exceptions.py,47,__call__,24789,24789,0.0509876,1.737361704
+_exception_handler.py,31,wrapped_app,24787,49574,0.050354774000000005,1.6540383550000002
+encoder.py,205,iterencode,5707,5707,0.050044953,0.050044953
+tasks.py,653,sleep,34290,34290,0.048569806,0.058703148000000004
+responses.py,58,init_headers,7612,7612,0.042865295000000005,0.07129270700000001
+errors.py,156,_send,30464,30464,0.041740407,0.5561233870000001
+routing.py,58,app,24787,24787,0.04095291,1.376061036
+routing.py,61,app,24787,24787,0.03688317,1.280654956
+apps.py,30,blocks,32385,32385,0.035647405,0.06934095200000001
+requests.py,218,__init__,15224,15224,0.032133586,0.039599982000000006
+errors.py,149,__call__,24789,24789,0.030098896000000003,1.7674606000000002
+applications.py,92,__call__,24789,24789,0.029663876000000002,1.7971918720000002
+_weakrefset.py,85,add,11425,11425,0.029330548,0.038071881
+runtime.py,10,_drive,32434,32434,0.028727136,0.5307025630000001
+__init__.py,183,dumps,5707,5707,0.027965804,0.115687917
+routing.py,294,handle,24787,24787,0.027740186,1.403801222
+responses.py,264,__call__,17145,17145,0.027575910000000002,0.5961159890000001
+apps.py,22,upload,1932,1932,0.026831989,0.142269886
+runtime.py,25,_invoke,24789,24789,0.025867046,1.823058918
+runtime.py,29,_callback,15304,15304,0.025237686000000002,0.621472829
+~,0,<method 'match' of 're.Pattern' objects>,19063,19063,0.024134676,0.024134676
+~,0,<built-in method builtins.isinstance>,44291,44291,0.022531729,0.028019942000000003
+encoder.py,183,encode,5707,5707,0.022198868,0.08155493100000001
+routing.py,693,__call__,24789,24789,0.021006236,1.631998185
+responses.py,168,__call__,5707,5707,0.019209151,0.24284868
+requests.py,189,state,3805,3805,0.018583776,0.035531784000000004
+_weakrefset.py,39,_remove,11424,11424,0.017124774000000002,0.023752151000000003
+_utils.py,137,get_route_path,19039,19039,0.016615344,0.025300525
+apps.py,18,small,3805,3805,0.016193862,0.193825525
+~,0,<method 'get' of 'dict' objects>,34465,34465,0.01610355,0.01610355
+responses.py,199,render,5707,5707,0.015959702000000003,0.136114078
+_exception_handler.py,23,wrap_app_handling_exceptions,15224,15224,0.014423997000000001,0.014423997000000001
+~,0,<method 'encode' of 'str' objects>,19082,19082,0.013599494,0.013599494
+responses.py,34,__init__,5707,5707,0.011813622000000001,0.206737729
+requests.py,235,stream,5767,5767,0.011700812000000001,0.027729803
+datastructures.py,694,__init__,3805,3805,0.010706865000000001,0.010706865000000001
+~,0,<method 'update' of 'dict' objects>,15226,15226,0.010693708000000001,0.010693708000000001
+responses.py,189,__init__,5707,5707,0.010521513000000001,0.21725924200000002
+~,0,<method 'add' of 'set' objects>,11447,11447,0.008756053,0.008756053
+tasks.py,641,__sleep0,30480,30480,0.008665875,0.008665875
+apps.py,29,stream,1905,1905,0.008128105,0.03631882
+requests.py,87,__init__,15224,15224,0.007466396,0.007466396
+apps.py,38,delay,3810,3810,0.007383285000000001,0.12744551
+~,0,<method 'startswith' of 'str' objects>,7687,7687,0.006984948,0.006984948
+~,0,<method 'discard' of 'set' objects>,11424,11424,0.006627377,0.006627377
+~,0,<built-in method builtins.hasattr>,5825,5825,0.006441489000000001,0.006441489000000001
+encoder.py,105,__init__,5707,5707,0.006167182,0.006167182
+~,0,<method 'append' of 'list' objects>,13678,13678,0.005955335,0.005955335
+responses.py,230,__init__,1905,1905,0.005836178,0.028190715
+~,0,<built-in method builtins.len>,9930,9946,0.005103149,0.005112923
+futures.py,313,_set_result_unless_cancelled,1905,1905,0.0042951740000000006,0.008505946
+~,0,<method 'groupdict' of 're.Match' objects>,7612,7612,0.004179894,0.004179894
+~,0,<method 'items' of 'dict' objects>,7622,7622,0.004084109,0.004084109
+~,0,<built-in method builtins.getattr>,7758,7758,0.0037601770000000004,0.0037601770000000004
+~,0,<method 'join' of 'str' objects>,5902,5902,0.003634046,0.003634046
+~,0,<built-in method _abc._abc_instancecheck>,1908,1908,0.003486879,0.0035475650000000004
+~,0,<method 'set_result' of '_asyncio.Future' objects>,1938,1938,0.003115983,0.003115983
+~,0,<built-in method _imp.exec_dynamic>,3,4,0.003093527,0.007827853000000001
+~,0,<method 'setdefault' of 'dict' objects>,3852,3852,0.00292224,0.00292224
+~,0,<method 'split' of 'str' objects>,1911,1911,0.002361562,0.002361562
+datastructures.py,702,__getattr__,3805,3805,0.0019497750000000002,0.0019497750000000002
+<frozen abc>,117,__instancecheck__,1908,1908,0.0019406480000000001,0.0054882130000000005
+~,0,<built-in method marshal.loads>,13,13,0.0016614090000000002,0.0016614090000000002
+~,0,<built-in method _imp.create_dynamic>,4,4,0.0016543170000000002,0.001670264
+~,0,<built-in method _asyncio.get_running_loop>,1911,1911,0.0014715020000000002,0.0014715020000000002
+~,0,<method 'cancelled' of '_asyncio.Future' objects>,1907,1907,0.00117335,0.00117335
+~,0,<built-in method posix.stat>,83,83,0.0009957100000000001,0.0009957100000000001
+typing.py,2187,cast,3805,3805,0.000941648,0.000941648
+~,0,<built-in method builtins.__build_class__>,21,21,0.0008911850000000001,0.001261741
+~,0,<method 'read' of '_io.BufferedReader' objects>,13,13,0.0007287670000000001,0.0007287670000000001
+~,0,<built-in method _io.open_code>,13,13,0.000595261,0.000595261
+__init__.py,22,new_event_loop,1,1,0.000581249,0.0006357
+<frozen importlib._bootstrap_external>,1597,find_spec,32,32,0.000580812,0.002871897
+<frozen importlib._bootstrap>,645,parent,31,31,0.000560079,0.000576305
+stringprep.py,1,<module>,1,1,0.0005473520000000001,0.0005473520000000001
+argparse.py,1451,add_argument,21,21,0.00041828000000000004,0.002616338
+<frozen importlib._bootstrap>,1240,_find_spec,18,18,0.00041483400000000005,0.004320972
+queues.py,149,get,64,64,0.000410603,0.001101121
+<frozen importlib._bootstrap>,232,__init__,18,18,0.000401852,0.00042394700000000004
+<frozen importlib._bootstrap_external>,486,cache_from_source,26,26,0.000380075,0.0008084790000000001
+mixins.py,12,_get_loop,32,32,0.000371293,0.000526758
+runtime.py,45,__init__,16,16,0.000370472,0.000444225
+<frozen importlib._bootstrap_external>,126,_path_join,161,161,0.000347156,0.000582826
+queues.py,33,__init__,32,32,0.00034165300000000003,0.000464662
+runtime.py,38,__init__,16,16,0.00032045500000000003,0.000359376
+queues.py,137,put_nowait,64,64,0.00031193100000000005,0.00071414
+_parser.py,452,_parse_sub,5,7,0.000291006,0.000920807
+_parser.py,512,_parse,6,8,0.000270275,0.000596762
+<frozen importlib._bootstrap>,304,acquire,24,24,0.00026235200000000004,0.0008735570000000001
+<frozen importlib._bootstrap_external>,1066,get_code,13,13,0.00025658800000000003,0.004464338
+~,0,<built-in method posix.listdir>,3,3,0.00024989200000000004,0.00024989200000000004
+<frozen importlib._bootstrap>,1349,_find_and_load,4,19,0.000240709,0.021471281000000002
+runners.py,64,close,1,1,0.000240541,0.000605707
+__init__.py,280,_compile,49,49,0.00023083,0.002198662
+<frozen importlib._bootstrap>,733,_init_module_attrs,18,18,0.00022954300000000002,0.0008662450000000001
+<frozen importlib._bootstrap>,426,_get_module_lock,24,24,0.000224166,0.0006781280000000001
+<frozen importlib._bootstrap_external>,1592,_get_spec,17,17,0.00022265200000000002,0.00048191700000000005
+__init__.py,1,<module>,4,4,0.000221529,0.018680605000000003
+~,0,<built-in method __new__ of type object at <addr>>,43,46,0.00020755300000000002,0.000543471
+~,0,<built-in method builtins.exec>,3,13,0.000192838,0.017938245000000002
+~,0,<built-in method builtins.setattr>,217,217,0.00018664200000000002,0.000206815
+shutil.py,1411,get_terminal_size,21,21,0.00018042600000000002,0.00043889700000000005
+_compiler.py,37,_compile,5,16,0.00017709,0.000342137
+<frozen importlib._bootstrap>,1304,_find_and_load_unlocked,3,18,0.000173072,0.021137591
+~,0,<method '__exit__' of '_io._IOBase' objects>,13,13,0.000169464,0.000169464
+argparse.py,164,__init__,21,21,0.00016711000000000002,0.001296463
+<frozen importlib._bootstrap_external>,806,spec_from_file_location,17,17,0.000166169,0.000248761
+__main__.py,26,main,1,1,0.000158807,3.059942373
+~,0,<built-in method _imp.acquire_lock>,112,112,0.00015669500000000002,0.00015669500000000002
+<frozen importlib._bootstrap>,372,release,24,24,0.00014284900000000001,0.00022260200000000002
+<frozen importlib._bootstrap>,911,_load_unlocked,3,18,0.000142304,0.019596869000000003
+<frozen importlib._bootstrap>,124,setdefault,24,24,0.000140438,0.000314618
+~,0,<method 'rstrip' of 'str' objects>,348,348,0.000138033,0.000138033
+<frozen os>,710,__getitem__,55,55,0.00013536400000000001,0.000270596
+queues.py,58,_wakeup_next,97,97,0.000132306,0.00023211700000000003
+<frozen importlib._bootstrap_external>,1495,_get_spec,17,17,0.000128787,0.003304139
+~,0,<built-in method _asyncio._get_running_loop>,34,34,0.000127262,0.000127262
+enum.py,528,__new__,1,1,0.00012699800000000002,0.000572979
+argparse.py,1595,_get_optional_kwargs,20,20,0.000126656,0.000195211
+<frozen importlib._bootstrap_external>,1187,get_data,13,13,0.00012379600000000002,0.001628654
+weakref.py,164,__setitem__,16,16,0.00012324500000000002,0.000295956
+enum.py,784,__delattr__,8,8,0.00012029900000000001,0.00012029900000000001
+socket.py,221,__init__,7,7,0.00012018800000000001,0.00012018800000000001
+locks.py,181,set,65,65,0.00011926700000000001,0.000123552
+_parser.py,168,__getitem__,89,89,0.00010925000000000001,0.00014364100000000002
+enum.py,254,__set_name__,3,3,9.905600000000001e-05,0.000273236
+<frozen importlib._bootstrap_external>,132,_path_split,26,26,9.837600000000001e-05,0.000247617
+<frozen importlib._bootstrap_external>,140,_path_stat,80,80,9.287700000000001e-05,0.0010376390000000001
+<frozen importlib._bootstrap>,491,_verbose_message,167,167,9.237500000000001e-05,9.237500000000001e-05
+weakref.py,352,__init__,16,16,9.0776e-05,9.0776e-05
+argparse.py,602,_format_args,21,21,9.0018e-05,0.00015288900000000002
+<frozen importlib._bootstrap>,806,module_from_spec,18,18,8.8701e-05,0.002789265
+~,0,<built-in method builtins.max>,50,50,8.8387e-05,0.000172088
+<frozen importlib._bootstrap>,74,__new__,24,24,8.833200000000001e-05,0.000117832
+tasks.py,767,_done_callback,1,1,8.815900000000001e-05,0.000105854
+gettext.py,479,find,3,3,8.583700000000001e-05,0.00048689400000000003
+<frozen importlib._bootstrap_external>,993,exec_module,3,13,8.283800000000001e-05,0.019197522
+queues.py,53,_put,64,64,8.2537e-05,0.00011774100000000001
+~,0,<method 'rpartition' of 'str' objects>,104,104,8.1147e-05,8.1147e-05
+argparse.py,1369,__init__,3,3,8.056300000000001e-05,0.001354242
+<frozen importlib._bootstrap>,162,__enter__,24,24,8.029900000000001e-05,0.000413665
+_compiler.py,516,_compile_info,5,5,7.9567e-05,0.000224016
+locks.py,166,__init__,49,49,7.6956e-05,7.6956e-05
+<frozen importlib._bootstrap>,480,_call_with_frames_removed,6,43,7.5998e-05,0.017956562000000002
+gettext.py,224,_expand_lang,6,6,7.5955e-05,0.00015555
+argparse.py,1954,_parse_known_args,1,1,7.5463e-05,0.000666789
+~,0,<built-in method _socket.socketpair>,3,3,7.276900000000001e-05,7.276900000000001e-05
+argparse.py,1512,_add_action,21,21,7.2762e-05,0.00013942200000000002
+<frozen os>,792,encode,55,55,7.173700000000001e-05,0.000124918
+queues.py,175,get_nowait,33,33,7.087900000000001e-05,0.000142043
+<frozen importlib._bootstrap_external>,755,_compile_bytecode,13,13,7.0821e-05,0.00175759
+<frozen importlib._bootstrap_external>,84,_unpack_uint32,39,39,7.0352e-05,0.00010987
+argparse.py,2607,_get_formatter,21,21,7.001400000000001e-05,0.001366477
+~,0,<built-in method posix.get_terminal_size>,21,21,6.9505e-05,6.9505e-05
+<frozen importlib._bootstrap_external>,615,_get_cached,17,17,6.943e-05,0.0005041070000000001
+argparse.py,1916,_parse_known_args2,1,1,6.838200000000001e-05,0.000789304
+enum.py,390,__setitem__,6,6,6.7914e-05,0.000132084
+~,0,<built-in method _weakref._remove_dead_weakref>,40,40,6.7273e-05,6.7273e-05
+typing.py,1753,_get_protocol_attrs,1,1,6.6808e-05,8.551400000000001e-05
+<frozen importlib._bootstrap_external>,150,_path_is_mode_type,32,32,6.679200000000001e-05,0.00040424000000000005
+_parser.py,178,getwidth,7,18,6.6542e-05,9.570100000000001e-05
+__init__.py,101,find_spec,18,18,6.266400000000001e-05,0.000138812
+_compiler.py,578,_code,5,5,6.261500000000001e-05,0.0006309390000000001
+~,0,<built-in method _imp.create_builtin>,1,1,6.2115e-05,6.2115e-05
+enum.py,1561,__and__,10,10,6.1943e-05,0.000159266
+_compiler.py,745,compile,5,5,6.1359e-05,0.001727868
+timeouts.py,50,reschedule,3,3,6.133500000000001e-05,6.2956e-05
+<frozen importlib._bootstrap_external>,670,_classify_pyc,13,13,6.1026e-05,0.00012910300000000001
+_weakrefset.py,53,_commit_removals,1,1,5.9965000000000006e-05,6.183500000000001e-05
+queues.py,86,qsize,31,31,5.9676e-05,7.4301e-05
+<frozen importlib._bootstrap>,79,__init__,24,24,5.6348e-05,5.6348e-05
+~,0,<method 'pop' of 'dict' objects>,77,77,5.6146e-05,5.6146e-05
+thread.py,1,<module>,1,1,5.5445e-05,0.001620651
+_parser.py,969,parse,5,5,5.3604000000000004e-05,0.001008289
+~,0,<built-in method _imp.find_frozen>,17,17,5.3113000000000005e-05,5.3113000000000005e-05
+<frozen importlib._bootstrap_external>,1473,_path_importer_cache,37,37,5.2797e-05,0.00029057000000000003
+argparse.py,1704,_add_action,21,21,5.2317e-05,0.000200551
+weakref.py,347,__new__,16,16,5.2095e-05,8.193500000000001e-05
+~,0,<method 'append' of 'collections.deque' objects>,96,96,5.1818000000000004e-05,5.1818000000000004e-05
+argparse.py,1422,register,37,37,5.0740000000000005e-05,6.864000000000001e-05
+argparse.py,1772,__init__,1,1,5.0010000000000004e-05,0.002807131
+<frozen importlib._bootstrap_external>,134,<genexpr>,52,52,4.9226000000000006e-05,8.3701e-05
+tasks.py,731,gather,1,1,4.8356e-05,0.000103999
+__init__.py,1465,_clear_cache,1,1,4.8276e-05,6.3329e-05
+__init__.py,226,compile,46,46,4.7713e-05,0.001850384
+__init__.py,1790,isEnabledFor,1,1,4.7463e-05,7.971700000000001e-05
+<frozen posixpath>,71,join,3,3,4.7023e-05,6.76e-05
+~,0,<built-in method _imp.release_lock>,112,112,4.6758e-05,4.6758e-05
+<frozen importlib._bootstrap_external>,703,_validate_timestamp_pyc,13,13,4.6674e-05,9.9324e-05
+<frozen importlib._bootstrap>,82,remove,24,24,4.6594e-05,0.00010713400000000001
+locks.py,199,wait,2,2,4.6457000000000006e-05,7.5821e-05
+socket.py,653,socketpair,3,3,4.5896e-05,0.00015137200000000001
+applications.py,63,build_middleware_stack,1,1,4.5820000000000005e-05,6.7396e-05
+<frozen importlib._bootstrap>,445,cb,18,18,4.5797e-05,7.5499e-05
+routing.py,666,lifespan,2,2,4.4484e-05,0.00018359300000000002
+<frozen importlib._bootstrap_external>,159,_path_isfile,29,29,4.4462e-05,0.000425075
+<frozen importlib._bootstrap_external>,647,_check_name_wrapper,13,13,4.4327000000000004e-05,4.8974e-05
+<frozen importlib._bootstrap_external>,1460,_path_hooks,3,3,4.406e-05,0.00023777300000000002
+__init__.py,2021,basicConfig,1,1,4.3602e-05,0.00021098200000000002
+<frozen importlib._bootstrap>,416,__enter__,18,18,4.356e-05,0.001286047
+~,0,<method 'endswith' of 'str' objects>,34,34,4.3186e-05,4.3186e-05
+~,0,<method 'disable' of '_lsprof.Profiler' objects>,1,1,4.3053e-05,4.3053e-05
+<frozen importlib._bootstrap>,1222,__enter__,70,70,4.2865000000000004e-05,0.000171731
+<frozen importlib._bootstrap>,1226,__exit__,70,70,4.2727e-05,6.9279e-05
+queues.py,95,empty,97,97,4.2205e-05,4.2205e-05
+~,0,<built-in method builtins.min>,58,58,4.2041e-05,4.2041e-05
+argparse.py,1426,_registry_get,46,46,4.0690000000000005e-05,6.1592e-05
+tasks.py,670,ensure_future,4,4,4.0659000000000005e-05,0.000106267
+<frozen importlib._bootstrap>,632,cached,30,30,4.0241e-05,0.000544348
+argparse.py,849,__init__,21,21,3.9974e-05,3.9974e-05
+<frozen importlib._bootstrap_external>,1524,find_spec,17,17,3.9896000000000006e-05,0.0033440350000000004
+tasks.py,472,wait_for,5,5,3.9753000000000004e-05,0.000196373
+idna.py,1,<module>,1,1,3.9280000000000003e-05,0.002910708
+locale.py,381,normalize,6,6,3.8905e-05,5.8225000000000006e-05
+runners.py,160,run,1,1,3.8794e-05,3.0423745810000002
+_parser.py,240,__next,37,37,3.7732000000000004e-05,3.7732000000000004e-05
+argparse.py,955,__init__,17,17,3.7640000000000006e-05,5.5126e-05
+enum.py,1543,_get_value,30,30,3.7084e-05,5.6415e-05
+<frozen importlib._bootstrap>,1390,_handle_fromlist,6,6,3.6696e-05,0.006624541
+~,0,<built-in method builtins.__import__>,4,4,3.6662e-05,0.010171701
+__init__.py,71,search_function,1,1,3.596e-05,0.0037045970000000004
+queues.py,50,_get,33,33,3.5686000000000004e-05,5.1176000000000006e-05
+queues.py,99,full,64,64,3.5494e-05,3.5494e-05
+queue.py,1,<module>,1,1,3.5380000000000003e-05,0.000981377
+argparse.py,1629,_pop_action_class,21,21,3.5102000000000004e-05,7.5524e-05
+<frozen importlib._bootstrap_external>,1206,path_stats,13,13,3.4889000000000004e-05,0.00012681200000000002
+~,0,<method '__exit__' of '_thread.lock' objects>,32,32,3.4832e-05,3.4832e-05
+<frozen importlib._bootstrap>,48,_new_module,13,13,3.4723e-05,3.4723e-05
+~,0,<method 'rfind' of 'str' objects>,26,26,3.4475000000000005e-05,3.4475000000000005e-05
+tasks.py,43,all_tasks,1,1,3.4087e-05,0.000142177
+enum.py,720,__call__,11,11,3.3275e-05,4.7827e-05
+~,0,<method '__exit__' of '_thread.RLock' objects>,48,48,3.3199000000000005e-05,3.3199000000000005e-05
+enum.py,513,__prepare__,1,1,3.2932e-05,0.000121841
+~,0,<function socket.close at <addr>>,6,6,3.2200000000000003e-05,3.2200000000000003e-05
+_compiler.py,243,_optimize_charset,4,4,3.2176000000000005e-05,4.4995000000000005e-05
+~,0,<method 'popleft' of 'collections.deque' objects>,64,64,3.1852e-05,3.1852e-05
+<frozen importlib._bootstrap_external>,1648,_fill_cache,3,3,3.1743000000000004e-05,0.000288772
+queue.py,28,Queue,1,1,3.0411e-05,3.0411e-05
+tasks.py,710,__init__,1,1,3.0007000000000003e-05,3.0007000000000003e-05
+argparse.py,2303,_match_arguments_partial,2,2,2.9679e-05,0.000303608
+<frozen importlib._bootstrap>,982,find_spec,18,18,2.9666e-05,8.1316e-05
+<frozen _collections_abc>,804,get,13,13,2.9614e-05,0.000130047
+argparse.py,1682,__init__,2,2,2.9131000000000003e-05,0.000128019
+<frozen zipimport>,64,__init__,3,3,2.9093e-05,7.0457e-05
+gettext.py,519,translation,3,3,2.9047e-05,0.000515941
+queues.py,47,_init,32,32,2.8910000000000003e-05,2.8910000000000003e-05
+~,0,<method 'pop' of 'list' objects>,37,37,2.8679e-05,2.8679e-05
+typing.py,1999,__init_subclass__,1,1,2.8657e-05,6.647700000000001e-05
+weakref.py,105,remove,16,16,2.85e-05,3.5233e-05
+~,0,<method 'extend' of 'list' objects>,16,16,2.8451000000000003e-05,4.0947e-05
+locks.py,193,clear,64,64,2.8437000000000002e-05,2.8437000000000002e-05
+signal.py,36,_enum_to_int,6,6,2.8310000000000002e-05,2.8310000000000002e-05
+~,0,<built-in method from_bytes>,39,39,2.8199000000000002e-05,2.8199000000000002e-05
+<frozen importlib._bootstrap>,1128,find_spec,17,17,2.7893000000000002e-05,0.000100965
+~,0,<built-in method _thread.get_ident>,49,49,2.7588e-05,2.7588e-05
+~,0,<built-in method _imp.is_builtin>,18,18,2.75e-05,2.75e-05
+timeouts.py,129,timeout,3,3,2.7448000000000002e-05,4.0547e-05
+<frozen importlib._bootstrap_external>,1571,__init__,3,3,2.7272000000000002e-05,7.341200000000001e-05
+_parser.py,261,get,29,29,2.7125000000000002e-05,5.433e-05
+argparse.py,1883,_add_action,21,21,2.7082000000000003e-05,0.000227633
+~,0,<built-in method _abc._abc_subclasscheck>,3,4,2.6969000000000002e-05,5.6052000000000005e-05
+timeouts.py,85,__aenter__,3,3,2.5719000000000002e-05,9.312e-05
+enum.py,1007,_find_data_type_,2,2,2.5699000000000002e-05,3.3344000000000005e-05
+~,0,<built-in method builtins.locals>,6,6,2.4949e-05,2.4949e-05
+socket.py,507,detach,1,1,2.4791e-05,2.563e-05
+<frozen importlib._bootstrap>,173,__exit__,24,24,2.451e-05,4.3077e-05
+argparse.py,2121,consume_positionals,2,2,2.4437e-05,0.00036123000000000004
+_parser.py,176,append,23,23,2.4424000000000002e-05,3.7331000000000006e-05
+<frozen importlib._bootstrap>,463,_lock_unlock_module,6,6,2.4403e-05,0.000380639
+<frozen importlib._bootstrap>,420,__exit__,18,18,2.3876000000000003e-05,0.00019944
+argparse.py,587,_metavar_formatter,21,21,2.3579000000000002e-05,2.8162000000000002e-05
+~,0,<built-in method _thread.allocate_lock>,19,19,2.3423000000000003e-05,2.3423000000000003e-05
+~,0,<method 'format' of 'str' objects>,6,6,2.3310000000000002e-05,2.3310000000000002e-05
+_parser.py,164,__len__,36,36,2.3186e-05,3.4474e-05
+timeouts.py,97,__aexit__,3,3,2.2953000000000002e-05,2.2953000000000002e-05
+argparse.py,595,format,21,21,2.2545000000000002e-05,3.0715e-05
+~,0,<method 'done' of '_asyncio.Future' objects>,34,34,2.2545000000000002e-05,2.2545000000000002e-05
+_compiler.py,441,_get_literal_prefix,5,7,2.2103e-05,2.8865000000000002e-05
+enum.py,202,__get__,21,21,2.2102000000000003e-05,3.1168000000000004e-05
+~,0,<built-in method posix.fspath>,46,46,2.1739e-05,2.1739e-05
+<frozen importlib._bootstrap_external>,1291,create_module,4,4,2.148e-05,0.0017112190000000002
+argparse.py,2001,take_action,3,3,2.1354000000000003e-05,6.4674e-05
+coroutines.py,32,iscoroutine,6,6,2.0991000000000003e-05,0.00010306700000000001
+<frozen importlib._bootstrap_external>,1689,path_hook_for_FileFinder,3,3,2.0907e-05,0.000123256
+~,0,<method 'replace' of 'str' objects>,26,26,2.09e-05,2.09e-05
+typing.py,1269,__init__,1,1,2.0889000000000003e-05,8.2717e-05
+enum.py,849,__setattr__,5,5,2.0838000000000003e-05,2.4396e-05
+argparse.py,1642,_check_conflict,21,21,2.0830000000000002e-05,2.0830000000000002e-05
+<frozen importlib._bootstrap>,599,__init__,18,18,2.0676e-05,2.0676e-05
+~,0,<built-in method builtins.callable>,47,47,2.059e-05,2.059e-05
+<frozen importlib._bootstrap_external>,180,_path_isabs,20,20,2.0578000000000002e-05,4.1911000000000006e-05
+_parser.py,372,_escape,8,8,2.031e-05,3.1756e-05
+<frozen importlib._bootstrap_external>,185,_path_abspath,20,20,2.0146e-05,6.2057e-05
+~,0,<built-in method _abc._abc_init>,1,1,1.9848e-05,1.9848e-05
+gettext.py,578,dgettext,3,3,1.9479e-05,0.0005372970000000001
+typing.py,1215,__setattr__,6,6,1.9291000000000002e-05,3.3821e-05
+runners.py,131,_lazy_init,2,2,1.9183000000000003e-05,0.000656364
+~,0,<method 'fileno' of '_io.TextIOWrapper' objects>,21,21,1.8803000000000003e-05,1.8803000000000003e-05
+_parser.py,293,tell,17,17,1.8725e-05,2.4781000000000002e-05
+typing.py,1575,__getitem__,1,1,1.8693000000000002e-05,0.00013565200000000002
+base_futures.py,13,isfuture,7,7,1.8652e-05,2.7554e-05
+~,0,<method 'remove' of 'list' objects>,24,24,1.8567e-05,1.8567e-05
+argparse.py,1502,add_argument_group,2,2,1.8332e-05,0.00014766100000000002
+typing.py,1855,__new__,1,1,1.8137000000000003e-05,0.00017592200000000001
+inspect.py,391,_has_code_flag,2,2,1.7915e-05,2.6486e-05
+socket.py,497,_real_close,6,6,1.7841e-05,5.0041000000000004e-05
+__init__.py,43,normalize_encoding,1,1,1.7663e-05,2.6812e-05
+idna.py,155,encode,1,1,1.7407e-05,2.3206e-05
+<frozen importlib._bootstrap_external>,1299,exec_module,3,4,1.7355000000000002e-05,0.007854253
+signal.py,56,signal,3,3,1.6993e-05,6.880100000000001e-05
+weakref.py,133,__getitem__,6,6,1.6691e-05,1.6691e-05
+_weakrefset.py,63,__iter__,2,2,1.6126e-05,9.7985e-05
+idna.py,308,getregentry,1,1,1.6118e-05,2.7951e-05
+<frozen _collections_abc>,104,_check_methods,3,3,1.6057000000000002e-05,1.6057000000000002e-05
+~,0,<method 'lstrip' of 'str' objects>,19,19,1.6025e-05,1.6025e-05
+argparse.py,2021,consume_optional,2,2,1.6000000000000003e-05,0.00020023300000000002
+~,0,<built-in method posix.getcwd>,1,1,1.5835e-05,1.5835e-05
+signal.py,62,getsignal,2,2,1.5666000000000002e-05,2.6071e-05
+contextlib.py,214,__aexit__,1,1,1.5503e-05,1.8042e-05
+__init__.py,234,_acquireLock,6,6,1.5231e-05,2.7658000000000002e-05
+thread.py,122,ThreadPoolExecutor,1,1,1.5040000000000002e-05,1.5040000000000002e-05
+argparse.py,2487,_get_values,3,3,1.5015000000000001e-05,3.5302e-05
+~,0,<method 'get' of 'mappingproxy' objects>,21,21,1.484e-05,1.484e-05
+__init__.py,928,__init__,1,1,1.4774000000000001e-05,4.4909e-05
+enum.py,1128,__new__,11,11,1.4552e-05,1.4552e-05
+~,0,<method 'find' of 'str' objects>,19,19,1.4389e-05,1.4389e-05
+enum.py,966,_get_mixins_,2,2,1.4206000000000001e-05,4.8378e-05
+weakref.py,104,__init__,1,1,1.4179000000000001e-05,2.7016e-05
+_parser.py,256,match,28,28,1.3501000000000002e-05,1.6509e-05
+_compiler.py,216,_compile_charset,4,4,1.3071e-05,1.7288e-05
+enum.py,1034,_find_new_,1,1,1.2722000000000001e-05,1.5758e-05
+futures.py,301,_get_loop,3,3,1.2717e-05,1.5246000000000001e-05
+argparse.py,206,__init__,21,21,1.266e-05,1.266e-05
+<frozen importlib._bootstrap>,662,spec_from_loader,1,1,1.2623000000000001e-05,2.415e-05
+argparse.py,1633,_get_handler,3,3,1.2571e-05,1.7676e-05
+<frozen importlib._bootstrap_external>,1577,<genexpr>,24,24,1.2496e-05,1.2496e-05
+~,0,<method 'acquire' of '_thread.RLock' objects>,6,6,1.2427000000000001e-05,1.2427000000000001e-05
+_parser.py,231,__init__,5,5,1.2381e-05,2.1282e-05
+socket.py,501,close,6,6,1.2334e-05,6.2375e-05
+enum.py,79,_is_private,6,6,1.198e-05,1.673e-05
+~,0,<built-in method builtins.delattr>,8,8,1.1908e-05,0.00013220700000000002
+<frozen genericpath>,16,exists,3,3,1.1783e-05,6.2731e-05
+typing.py,1874,__init__,1,1,1.1749e-05,9.8208e-05
+signal.py,24,_int_to_enum,5,5,1.1621000000000001e-05,2.426e-05
+protocol.py,4,HTTPProtocol,1,1,1.1347e-05,1.1347e-05
+typing.py,1123,_generic_init_subclass,1,1,1.1222e-05,1.1847e-05
+_compiler.py,403,_simple,7,7,1.1166000000000001e-05,2.9215e-05
+~,0,<built-in method _imp.exec_builtin>,1,1,1.1136000000000001e-05,1.1136000000000001e-05
+errors.py,1,<module>,1,1,1.1094e-05,0.000307948
+queue.py,258,_PySimpleQueue,1,1,1.1024000000000002e-05,1.1024000000000002e-05
+~,0,<built-in method _imp._fix_co_filename>,13,13,1.1011e-05,1.1011e-05
+enum.py,59,_is_sunder,6,6,1.0978e-05,1.2729000000000001e-05
+_weakrefset.py,27,__exit__,1,1,1.0811e-05,7.336900000000001e-05
+typing.py,175,_type_check,1,1,1.0707000000000001e-05,1.4186000000000001e-05
+timeouts.py,33,__init__,3,3,1.0685e-05,1.0685e-05
+argparse.py,2538,_get_value,4,4,1.021e-05,2.0539e-05
+contextlib.py,205,__aenter__,1,1,1.0203e-05,1.9173e-05
+<frozen importlib._bootstrap_external>,71,_relax_case,32,32,1.0181000000000001e-05,1.0181000000000001e-05
+typing_extensions.py,3281,_has_generic_or_protocol_as_origin,1,1,1.0062000000000001e-05,1.2157e-05
+_parser.py,113,__init__,16,16,1.004e-05,1.004e-05
+<frozen codecs>,94,__new__,1,1,1.0017e-05,1.1833e-05
+__init__.py,41,__getattr__,1,1,9.863e-06,0.0020161090000000003
+weakref.py,289,update,1,1,9.826e-06,1.2837000000000001e-05
+typing.py,1581,<genexpr>,2,2,9.786e-06,2.3972e-05
+typing.py,392,inner,1,1,9.713e-06,0.000145365
+__init__.py,1529,info,1,1,9.651000000000001e-06,8.9368e-05
+<frozen importlib._bootstrap>,412,__init__,18,18,9.606000000000001e-06,9.606000000000001e-06
+protocol.py,1,<module>,1,1,9.57e-06,0.000317207
+typing.py,1485,copy_with,1,1,9.537e-06,9.2254e-05
+~,0,<built-in method _sre.compile>,5,5,9.365000000000001e-06,9.365000000000001e-06
+<frozen _collections_abc>,182,__subclasshook__,3,3,9.090000000000001e-06,2.1171e-05
+enum.py,1291,value,21,21,9.066000000000001e-06,9.066000000000001e-06
+<frozen importlib._bootstrap_external>,1157,__init__,13,13,9.036000000000001e-06,9.036000000000001e-06
+_compiler.py,575,isstring,10,10,9.007e-06,1.2260000000000001e-05
+<frozen importlib._bootstrap>,158,__init__,24,24,8.933e-06,8.933e-06
+__init__.py,592,__init__,1,1,8.907000000000001e-06,2.4964e-05
+__init__.py,1776,getEffectiveLevel,1,1,8.873000000000001e-06,8.873000000000001e-06
+enum.py,956,_check_for_existing_members_,1,1,8.809e-06,1.1741e-05
+enum.py,383,__init__,1,1,8.782e-06,8.782e-06
+contextlib.py,332,helper,1,1,8.738e-06,1.8073e-05
+threading.py,1550,_register_atexit,1,1,8.435e-06,9.155000000000001e-06
+exceptions.py,19,__init__,1,1,8.375e-06,9.099e-06
+argparse.py,2281,_match_argument,2,2,8.359e-06,0.00014822200000000002
+~,0,<built-in method builtins.issubclass>,9,9,8.247e-06,8.247e-06
+_parser.py,83,groups,14,14,8.191e-06,1.1634e-05
+enum.py,48,_is_dunder,5,5,8.088000000000001e-06,9.38e-06
+argparse.py,990,__init__,3,3,8.076e-06,2.4277e-05
+gettext.py,616,gettext,3,3,8.032e-06,0.000545329
+<frozen importlib._bootstrap>,1375,_gcd_import,1,1,7.976000000000001e-06,1.6702e-05
+socket.py,491,_decref_socketios,3,3,7.974e-06,7.974e-06
+contextlib.py,104,__init__,1,1,7.974e-06,9.335000000000001e-06
+~,0,<method 'search' of 're.Pattern' objects>,1,1,7.762000000000001e-06,7.762000000000001e-06
+inspect.py,427,iscoroutinefunction,2,2,7.734e-06,4.7154e-05
+_weakrefset.py,72,__len__,2,2,7.660000000000001e-06,1.0133000000000001e-05
+thread.py,47,_WorkItem,1,1,7.586000000000001e-06,7.586000000000001e-06
+argparse.py,1913,parse_known_args,1,1,7.537000000000001e-06,0.0007968410000000001
+typing.py,1161,_is_dunder,6,6,7.494000000000001e-06,1.4530000000000001e-05
+argparse.py,2320,_parse_optional,5,5,7.376e-06,7.376e-06
+_compiler.py,472,_get_charset_prefix,3,3,7.356e-06,8.675e-06
+~,0,<method 'find' of 'bytearray' objects>,4,4,7.317e-06,7.317e-06
+typing_extensions.py,3366,_collect_parameters,1,1,7.170000000000001e-06,1.9866000000000003e-05
+runners.py,198,_cancel_all_tasks,1,1,7.122000000000001e-06,0.000149299
+~,0,<built-in method _signal.signal>,3,3,7.104e-06,7.104e-06
+__init__.py,450,validate,1,1,7.080000000000001e-06,1.4842000000000001e-05
+_parser.py,953,fix_flags,5,5,7.024000000000001e-06,8.323e-06
+_compiler.py,412,_generate_overlap_table,2,2,6.975e-06,8.032e-06
+<frozen abc>,105,__new__,1,1,6.916e-06,0.00015469100000000001
+<frozen os>,796,decode,3,3,6.876000000000001e-06,1.0314e-05
+runners.py,61,__exit__,1,1,6.7430000000000005e-06,0.0006124500000000001
+__init__.py,892,_addHandlerRef,1,1,6.7380000000000005e-06,1.0705e-05
+argparse.py,1135,__init__,1,1,6.603e-06,1.289e-05
+~,0,<built-in method builtins.any>,1,1,6.5460000000000005e-06,7.24e-06
+__init__.py,1126,__init__,1,1,6.471e-06,5.1380000000000006e-05
+<frozen importlib._bootstrap>,501,_requires_builtin_wrapper,1,1,6.463000000000001e-06,7.267e-06
+__init__.py,243,_releaseLock,6,6,6.436000000000001e-06,1.0931000000000001e-05
+inspect.py,412,_has_coroutine_mark,2,2,6.1690000000000006e-06,1.2934e-05
+typing.py,1174,__init__,1,1,6.099e-06,3.0273000000000003e-05
+runners.py,48,__init__,1,1,6.051e-06,6.051e-06
+argparse.py,1013,__init__,2,2,6.048e-06,1.9737e-05
+__init__.py,958,createLock,1,1,6.024e-06,1.645e-05
+argparse.py,1580,_get_positional_kwargs,1,1,5.929e-06,6.6580000000000005e-06
+__init__.py,208,_checkLevel,2,2,5.895e-06,6.5750000000000006e-06
+__init__.py,1510,setLevel,1,1,5.895e-06,7.4122e-05
+~,0,<built-in method builtins.anext>,2,2,5.8e-06,8.996e-06
+weakref.py,367,__init__,1,1,5.653000000000001e-06,5.653000000000001e-06
+<frozen abc>,121,__subclasscheck__,3,4,5.586e-06,6.0686e-05
+<frozen importlib._bootstrap_external>,990,create_module,13,13,5.569e-06,5.569e-06
+~,0,<method 'clear' of 'dict' objects>,26,26,5.4690000000000005e-06,5.4690000000000005e-06
+<frozen importlib._bootstrap>,653,has_location,18,18,5.467e-06,5.467e-06
+inspect.py,306,ismethod,8,8,5.385e-06,8.075e-06
+<frozen importlib._bootstrap_external>,164,_path_isdir,3,3,5.31e-06,2.8937e-05
+__init__.py,27,__iter__,2,2,5.03e-06,6.098000000000001e-06
+runners.py,57,__enter__,1,1,4.979e-06,0.0006590680000000001
+enum.py,70,_is_internal_class,6,6,4.972e-06,8.111e-06
+~,0,<method 'detach' of '_socket.socket' objects>,7,7,4.959e-06,4.959e-06
+_parser.py,449,_uniq,1,1,4.822000000000001e-06,6.1e-06
+_parser.py,172,__setitem__,7,7,4.774e-06,4.774e-06
+~,0,<built-in method posix.register_at_fork>,2,2,4.698000000000001e-06,4.698000000000001e-06
+<frozen importlib._bootstrap_external>,1182,get_filename,13,13,4.6470000000000006e-06,4.6470000000000006e-06
+enum.py,38,_is_descriptor,3,3,4.636e-06,8.937000000000001e-06
+<frozen importlib._bootstrap>,989,create_module,1,1,4.628e-06,7.2994e-05
+~,0,<method 'release' of '_thread.RLock' objects>,6,6,4.495e-06,4.495e-06
+~,0,<method 'lower' of 'str' objects>,6,6,4.49e-06,4.49e-06
+_weakrefset.py,37,__init__,1,1,4.407e-06,4.407e-06
+~,0,<method 'add_done_callback' of '_asyncio.Future' objects>,1,1,4.334e-06,4.334e-06
+__main__.py,12,positive,1,1,4.312e-06,4.312e-06
+_parser.py,77,__init__,5,5,4.2730000000000004e-06,4.2730000000000004e-06
+_parser.py,166,__delitem__,4,4,4.215e-06,4.215e-06
+__init__.py,164,match,3,3,4.082e-06,0.00040513100000000003
+_weakrefset.py,17,__init__,1,1,4.08e-06,4.08e-06
+__init__.py,262,_register_at_fork_reinit_lock,1,1,4.075e-06,8.82e-06
+_parser.py,86,opengroup,2,2,4.0420000000000004e-06,8.119e-06
+argparse.py,1903,parse_args,1,1,3.999e-06,0.00080084
+~,0,<method 'reverse' of 'list' objects>,6,6,3.996e-06,3.996e-06
+~,0,<built-in method builtins.ord>,7,7,3.955e-06,3.955e-06
+argparse.py,1030,__init__,1,1,3.937000000000001e-06,1.4525e-05
+__init__.py,73,import_module,1,1,3.876e-06,2.1276e-05
+_compiler.py,433,_get_iscased,10,10,3.854e-06,3.854e-06
+enum.py,985,_find_data_repr_,1,1,3.851e-06,4.1660000000000004e-06
+typing.py,2004,<genexpr>,2,2,3.525e-06,3.525e-06
+~,0,<method 'decode' of 'bytes' objects>,3,3,3.4380000000000004e-06,3.4380000000000004e-06
+<frozen posixpath>,41,_get_sep,3,3,3.4030000000000003e-06,4.6620000000000004e-06
+queue.py,223,PriorityQueue,1,1,3.3460000000000002e-06,3.3460000000000002e-06
+argparse.py,1895,_get_positional_actions,1,1,3.2350000000000004e-06,3.2350000000000004e-06
+~,0,<built-in method builtins.vars>,1,1,3.0430000000000003e-06,3.0430000000000003e-06
+~,0,<method 'exception' of '_asyncio.Future' objects>,2,2,3.034e-06,3.034e-06
+<frozen _collections_abc>,200,__subclasshook__,1,1,2.984e-06,6.96e-06
+_weakrefset.py,21,__enter__,1,1,2.982e-06,4.41e-06
+threading.py,1485,current_thread,1,1,2.966e-06,3.728e-06
+__init__.py,22,__init__,2,2,2.848e-06,2.848e-06
+__init__.py,1369,disable,1,1,2.713e-06,2.713e-06
+functools.py,424,_unwrap_partial,4,4,2.706e-06,3.841e-06
+argparse.py,984,__call__,3,3,2.6990000000000003e-06,4.779e-06
+~,0,<method 'isalnum' of 'str' objects>,4,4,2.667e-06,2.667e-06
+~,0,<built-in method _signal.getsignal>,2,2,2.539e-06,2.539e-06
+~,0,<method 'get_loop' of '_asyncio.Future' objects>,3,3,2.5290000000000003e-06,2.5290000000000003e-06
+~,0,<method 'pop' of 'set' objects>,2,2,2.522e-06,2.522e-06
+apps.py,13,lifespan,2,2,2.5130000000000003e-06,2.5130000000000003e-06
+argparse.py,2410,_get_nargs_pattern,3,3,2.504e-06,2.504e-06
+idna.py,154,Codec,1,1,2.446e-06,2.446e-06
+~,0,<built-in method _asyncio.current_task>,3,3,2.409e-06,2.409e-06
+queue.py,242,LifoQueue,1,1,2.226e-06,2.226e-06
+_compiler.py,31,_combine_flags,5,5,2.1510000000000002e-06,2.1510000000000002e-06
+argparse.py,2563,_check_value,3,3,2.103e-06,2.341e-06
+~,0,<method 'group' of 're.Match' objects>,2,2,2.052e-06,2.052e-06
+~,0,<method 'cancelling' of '_asyncio.Task' objects>,3,3,2.036e-06,2.036e-06
+~,0,<built-in method builtins.iter>,3,3,1.8930000000000001e-06,1.8930000000000001e-06
+__init__.py,1702,addHandler,1,1,1.855e-06,3.864000000000001e-06
+~,0,<method 'split' of 'bytes' objects>,1,1,1.8280000000000001e-06,1.8280000000000001e-06
+threading.py,1198,ident,1,1,1.8090000000000002e-06,1.8090000000000002e-06
+idna.py,226,IncrementalEncoder,1,1,1.796e-06,1.796e-06
+errors.py,139,__init__,1,1,1.7690000000000001e-06,1.7690000000000001e-06
+queue.py,23,Full,1,1,1.751e-06,1.751e-06
+typing.py,1273,<genexpr>,3,3,1.7130000000000002e-06,1.7130000000000002e-06
+~,0,<method 'isascii' of 'str' objects>,4,4,1.6990000000000002e-06,1.6990000000000002e-06
+~,0,<method 'partition' of 'str' objects>,1,1,1.658e-06,1.658e-06
+_version.py,1,<module>,2,2,1.6570000000000002e-06,1.6570000000000002e-06
+threading.py,1631,main_thread,2,2,1.63e-06,1.63e-06
+_parser.py,98,closegroup,2,2,1.615e-06,1.5495e-05
+threading.py,124,RLock,1,1,1.6060000000000002e-06,1.6060000000000002e-06
+argparse.py,1354,__init__,1,1,1.5720000000000002e-06,1.5720000000000002e-06
+__init__.py,108,<lambda>,6,6,1.534e-06,1.534e-06
+<frozen importlib._bootstrap>,997,exec_module,1,1,1.511e-06,1.5411000000000002e-05
+~,0,<built-in method _contextvars.copy_context>,1,1,1.481e-06,1.481e-06
+<frozen importlib._bootstrap_external>,1280,__init__,4,4,1.4680000000000002e-06,1.4680000000000002e-06
+<frozen importlib._bootstrap>,1285,_sanity_check,1,1,1.4310000000000001e-06,1.565e-06
+~,0,<method 'result' of '_asyncio.Future' objects>,1,1,1.351e-06,1.351e-06
+__init__.py,811,__init__,1,1,1.303e-06,1.303e-06
+inspect.py,378,isfunction,2,2,1.2840000000000001e-06,1.7080000000000002e-06
+~,0,<built-in method fromkeys>,1,1,1.278e-06,1.278e-06
+idna.py,261,IncrementalDecoder,1,1,1.2760000000000001e-06,1.2760000000000001e-06
+typing.py,166,_type_convert,1,1,1.2390000000000001e-06,2.376e-06
+__init__.py,443,__init__,1,1,1.215e-06,1.215e-06
+errors.py,9,HttpParserError,1,1,1.2110000000000001e-06,1.2110000000000001e-06
+errors.py,13,HttpParserCallbackError,1,1,1.156e-06,1.156e-06
+enum.py,1184,__init__,3,3,1.0900000000000002e-06,1.0900000000000002e-06
+errors.py,21,HttpParserInvalidMethodError,1,1,1.0810000000000001e-06,1.0810000000000001e-06
+enum.py,251,__init__,3,3,1.072e-06,1.072e-06
+~,0,<method 'insert' of 'list' objects>,1,1,1.0050000000000001e-06,1.0050000000000001e-06
+_noop.py,1,<module>,1,1,9.98e-07,9.98e-07
+~,0,<method 'groups' of 're.Match' objects>,1,1,9.770000000000001e-07,9.770000000000001e-07
+~,0,<built-in method sys._getframe>,1,1,9.440000000000001e-07,9.440000000000001e-07
+thread.py,116,BrokenThreadPool,1,1,9.28e-07,9.28e-07
+~,0,<method 'done' of '_asyncio.Task' objects>,1,1,8.860000000000001e-07,8.860000000000001e-07
+~,0,<method 'upper' of 'str' objects>,1,1,8.36e-07,8.36e-07
+__init__.py,18,Loop,1,1,8.22e-07,8.22e-07
+<frozen importlib._bootstrap>,1014,is_package,1,1,8.04e-07,8.04e-07
+~,0,<method 'end' of 're.Match' objects>,2,2,7.98e-07,7.98e-07
+~,0,<method 'values' of 'dict' objects>,1,1,7.580000000000001e-07,7.580000000000001e-07
+~,0,<method 'remove' of 'set' objects>,1,1,7.23e-07,7.23e-07
+~,0,<method 'remove' of 'collections.deque' objects>,1,1,6.7e-07,6.7e-07
+errors.py,25,HttpParserInvalidURLError,1,1,6.490000000000001e-07,6.490000000000001e-07
+~,0,<method '__init_subclass__' of 'object' objects>,1,1,6.25e-07,6.25e-07
+idna.py,300,StreamWriter,1,1,6.2e-07,6.2e-07
+idna.py,303,StreamReader,1,1,6.15e-07,6.15e-07
+__init__.py,1033,setFormatter,1,1,6.000000000000001e-07,6.000000000000001e-07
+argparse.py,1812,identity,3,3,5.81e-07,5.81e-07
+errors.py,17,HttpParserInvalidStatusError,1,1,5.63e-07,5.63e-07
+errors.py,29,HttpParserUpgrade,1,1,5.32e-07,5.32e-07
+_noop.py,1,noop,1,1,2.99e-07,2.99e-07

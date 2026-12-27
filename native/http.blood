@@ -1,112 +1,196 @@
 namespace pulse
 
-priv fn reply(s: u64, cls: u64, code: u64, headers: u64) needs { Py } {
-    let kw = Py.dict()
-    set(kw, c"status_code", code)
-    set(kw, c"headers", headers)
-    write(s, send_to(get(s, c"http"), c"send", Py.named(cls, kw)))
+// llhttp (through httptools) owns the request boundary. Callbacks may run
+// multiple times within feed_data, including for back-to-back requests.
+priv fn url_part(s: u64, data: u64) needs { Py } {
+    let x = get(s, c"parsing")
+    if x == Py.nil() {
+        x = Py.dict()
+        set(x, c"headers", Py.list())
+        set(x, c"target", data)
+        set(x, c"size", Py.num(Py.size(data)))
+        set(s, c"parsing", x)
+    } else {
+        set(x, c"target", Py.add(get(x, c"target"), data))
+        set(x, c"size", Py.num(Py.size(get(x, c"target"))))
+    }
 }
 
-priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
-    let t = get(msg, c"type")
-    let h = get(s, c"http")
-    if !flag(x, c"started") {
-        if !eq(t, Py.text(c"http.response.start")) {
-            let _ = invalid(c"expected http.response.start")
+priv fn fail_input(s: u64, status: i64) needs { Py } {
+    set(s, c"reject", Py.num(status))
+    let _ = invalid(c"invalid request")
+}
+
+priv fn header(s: u64, name: u64, value: u64) needs { Py } {
+    let x = get(s, c"parsing")
+    let fields = get(x, c"headers")
+    let length = Py.integer(get(x, c"size")) + Py.size(name) + Py.size(value) + 4
+    if length > 16384 || Py.size(fields) >= 128 {
+        fail_input(s, 431)
+        return
+    }
+    set(x, c"size", Py.num(length))
+    // Trailers don't mutate the header list already visible to the application.
+    if flag(x, c"parsed") { return }
+    let key = run(name, c"lower")
+    if eq(key, Py.bytes(c"host")) {
+        if flag(x, c"host") || Py.size(value) == 0 {
+            fail_input(s, 400)
             return
         }
-        let status = get(msg, c"status")
-        let headers = field(msg, c"headers", Py.list())
-        let out = Py.list()
-        for i in 0..Py.size(headers) {
-            let pair = Py.arg(headers, i)
-            let key = run(Py.arg(pair, 0), c"lower")
-            if !eq(key, Py.bytes(c"transfer-encoding")) {
-                let _ = send_to(out, c"append", pair)
-            }
+        set(x, c"host", Py.yes(1))
+    }
+    if eq(key, Py.bytes(c"content-length")) {
+        let n = Py.visit(run(value, c"strip"), decimal)
+        if n < 0 || n > Py.integer(get(get(s, c"worker"), c"max_body")) {
+            fail_input(s, 413)
+            return
         }
-        if flag(get(s, c"worker"), c"stopping") {
-            let _ = send_to(out, c"append", Py.pair(Py.bytes(c"connection"), Py.bytes(c"close")))
+        set(x, c"length", Py.yes(1))
+    }
+    if eq(key, Py.bytes(c"transfer-encoding")) {
+        if !eq(run(run(value, c"strip"), c"lower"), Py.bytes(c"chunked")) {
+            fail_input(s, 400)
+            return
         }
-        reply(s, http(c"Response"), status, out)
-        set(x, c"status", status)
-        set(x, c"started", Py.yes(1))
+        set(x, c"transfer", Py.yes(1))
+    }
+    if eq(key, Py.bytes(c"expect")) && eq(run(value, c"lower"), Py.bytes(c"100-continue")) {
+        set(x, c"expect", Py.yes(1))
+    }
+    if eq(key, Py.bytes(c"upgrade")) && eq(run(value, c"lower"), Py.bytes(c"websocket")) {
+        set(x, c"upgrade", Py.yes(1))
+    }
+    append(fields, Py.pair(key, value))
+}
+
+priv fn headers_complete(s: u64) needs { Py } {
+    let x = get(s, c"parsing")
+    if x == Py.nil() {
+        fail_input(s, 400)
         return
     }
-    if !eq(t, Py.text(c"http.response.body")) {
-        let _ = invalid(c"expected http.response.body")
+    let parser = get(s, c"http")
+    let method = run(parser, c"get_method")
+    let version = run(parser, c"get_http_version")
+    let legacy = eq(version, Py.text(c"1.0"))
+    let upgrade = flag(x, c"upgrade")
+    if Py.integer(get(x, c"size")) + Py.size(method) > 16384 {
+        fail_input(s, 431)
         return
     }
-    let body = get(msg, c"body")
-    if Py.truth(body) == 1 && !flag(x, c"head") {
-        let kw = Py.dict()
-        set(kw, c"data", body)
-        write(s, send_to(h, c"send", Py.named(http(c"Data"), kw)))
+    if (!legacy && (!eq(version, Py.text(c"1.1")) || !flag(x, c"host"))) ||
+       (flag(x, c"length") && flag(x, c"transfer")) || eq(method, Py.bytes(c"CONNECT")) ||
+       (upgrade != (Py.truth(run(parser, c"should_upgrade")) == 1)) ||
+       (upgrade && (legacy || !eq(method, Py.bytes(c"GET")) || flag(x, c"length") || flag(x, c"transfer") || flag(s, c"exchange"))) {
+        fail_input(s, 400)
+        return
     }
-    if !flag(msg, c"more_body") {
-        write(s, send_to(h, c"send", call(http(c"EndOfMessage"))))
-        set(x, c"finished", Py.yes(1))
-        disconnect(x, 0)
+    set(x, c"parsed", Py.yes(1))
+    set(x, c"method", method)
+    set(x, c"version", version)
+    if legacy { set(x, c"legacy", Py.yes(1)) }
+    set(x, c"keep", run(parser, c"should_keep_alive"))
+    if flag(s, c"exchange") {
+        let pending = get(s, c"pipeline")
+        if Py.size(pending) >= 16 {
+            fail_input(s, 503)
+            return
+        }
+        append(pending, x)
+    } else {
+        set(s, c"exchange", x)
     }
 }
 
-priv fn request(s: u64, req: u64) needs { Py } {
+priv fn body_part(s: u64, data: u64) needs { Py } {
+    let x = get(s, c"parsing")
+    let total = Py.integer(field(x, c"bytes", Py.num(0))) + Py.size(data)
+    if total > Py.integer(get(get(s, c"worker"), c"max_body")) {
+        fail_input(s, 413)
+        return
+    }
+    set(x, c"bytes", Py.num(total))
+    if get(x, c"piece") == Py.nil() {
+        set(x, c"piece", data)
+    } else {
+        if !flag(x, c"pieces") {
+            let pieces = Py.list()
+            append(pieces, get(x, c"piece"))
+            set(x, c"pieces", pieces)
+        }
+        append(get(x, c"pieces"), data)
+    }
+}
+
+priv fn input_event(data: u64, more: u64) -> u64 needs { Py } {
+    let e = event(c"http.request")
+    set(e, c"body", data)
+    set(e, c"more_body", more)
+    e
+}
+
+// Coalesce parser fragments within one read. The common case holds a single
+// bytes reference. A queue is needed only when producers and consumers diverge.
+priv fn flush_body(x: u64, last: bool) needs { Py } {
+    let data = get(x, c"piece")
+    if data == Py.nil() && !last { return }
+    if flag(x, c"pieces") {
+        data = send_to(Py.bytes(c""), c"join", get(x, c"pieces"))
+        set(x, c"pieces", Py.nil())
+    }
+    if data != Py.nil() { set(x, c"piece", Py.nil()) } else { data = Py.bytes(c"") }
+    let more = if last { Py.yes(0) } else { Py.yes(1) }
+    if get(x, c"buffer") == Py.nil() && get(x, c"inbox") == Py.nil() {
+        set(x, c"buffer", data)
+        set(x, c"more", more)
+    } else {
+        if get(x, c"inbox") == Py.nil() { set(x, c"inbox", call(aio(c"Queue"))) }
+        queue_event(x, input_event(data, more))
+    }
+}
+
+priv fn parsed(s: u64) needs { Py } {
+    let x = get(s, c"parsing")
+    set(x, c"ended", Py.yes(1))
+    if !flag(x, c"upgrade") { flush_body(x, true) }
+    set(s, c"parsing", Py.nil())
+    // A read can end one upload and start a new request. Never charge
+    // payload bytes from that read against the next request's header limit.
+    set(s, c"head_bytes", Py.num(-1))
+}
+
+priv fn launch(s: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
-    let target = Py.attr(req, c"target")
-    let method = Py.attr(req, c"method")
-    let headers = one(builtin(c"list"), Py.attr(req, c"headers"))
-    let upgrade = false
-    let length = Py.size(target) + Py.size(method)
-    let cl = false
-    let te = false
-    for i in 0..Py.size(headers) {
-        let item = Py.arg(headers, i)
-        let k = Py.arg(item, 0)
-        let v = Py.arg(item, 1)
-        length += Py.size(k) + Py.size(v) + 4
-        if eq(k, Py.bytes(c"upgrade")) && eq(run(v, c"lower"), Py.bytes(c"websocket")) { upgrade = true }
-        if eq(k, Py.bytes(c"content-length")) {
-            cl = true
-            if Py.truth(two(symbol(c"operator", c"gt"), one(builtin(c"int"), v), get(w, c"max_body"))) == 1 {
-                reject(s, 413)
-                return
-            }
-        }
-        if eq(k, Py.bytes(c"transfer-encoding")) { te = true }
-    }
-    if length > 16384 || Py.size(headers) > 128 {
-        reject(s, 431)
-        return
-    }
-    if (te && cl) || (upgrade && (te || cl || !eq(method, Py.bytes(c"GET")))) || eq(method, Py.bytes(c"CONNECT")) || (!eq(Py.attr(req, c"http_version"), Py.bytes(c"1.1")) && !eq(Py.attr(req, c"http_version"), Py.bytes(c"1.0"))) {
-        reject(s, 400)
-        return
-    }
     if Py.size(get(w, c"tasks")) >= Py.integer(get(w, c"limit")) || flag(w, c"stopping") {
         reject(s, 503)
         return
     }
+    let target = get(x, c"target")
     let parts = send_to(target, c"partition", Py.bytes(c"?"))
     let raw = Py.arg(parts, 0)
     let state = run(get(w, c"state"), c"copy")
+    let upgrade = flag(x, c"upgrade")
     let spec = if upgrade { make_scope(c"websocket", state) } else { make_scope(c"http", state) }
-    set(spec, c"path", one(symbol(c"urllib.parse", c"unquote"), raw))
+    let path = if Py.contains(raw, Py.bytes(c"%")) == 1 || Py.truth(run(raw, c"isascii")) == 0 {
+        one(symbol(c"urllib.parse", c"unquote"), raw)
+    } else { run(raw, c"decode") }
+    set(spec, c"path", path)
     set(spec, c"raw_path", raw)
     set(spec, c"query_string", Py.arg(parts, 2))
     set(spec, c"root_path", Py.text(c""))
-    set(spec, c"headers", headers)
-    set(spec, c"http_version", run(Py.attr(req, c"http_version"), c"decode"))
-    let transport = get(s, c"transport")
-    set(spec, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
-    set(spec, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
+    set(spec, c"headers", get(x, c"headers"))
+    set(spec, c"http_version", get(x, c"version"))
+    set(spec, c"client", get(s, c"client"))
+    set(spec, c"server", get(s, c"server"))
     if upgrade {
-        upgrade_ws(s, spec, headers, target)
+        upgrade_ws(s, spec, get(x, c"headers"), target)
     } else {
         set(spec, c"scheme", Py.text(c"http"))
+        let method = get(x, c"method")
         set(spec, c"method", run(method, c"decode"))
-        set(x, c"head", Py.yes(Py.equal(method, Py.bytes(c"HEAD"))))
-        set(x, c"bytes", Py.num(0))
+        if eq(method, Py.bytes(c"HEAD")) { set(x, c"head", Py.yes(1)) }
         start_app(s, spec)
     }
 }
@@ -117,65 +201,49 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
         ws_input(s, data)
         return
     }
-    if flag(s, c"idle") {
-        set(s, c"idle", Py.yes(0))
-        timer(s, c"reader", 7, get(get(s, c"worker"), c"read_timeout"))
-    }
-    let _ = send_to(get(s, c"http"), c"receive_data", data)
-    pump(s)
-}
-
-priv fn pump(s: u64) needs { Py } {
-    if flag(s, c"closed") || flag(s, c"paused") { return }
-    if flag(s, c"ws") {
-        ws_pump(s)
-        return
-    }
-    let h = get(s, c"http")
+    let _ = send_to(get(s, c"http"), c"feed_data", data)
+    let err = Py.error()
     let x = get(s, c"exchange")
-    let w = get(s, c"worker")
-    for _i in 0..32 {
-        if flag(x, c"inbox") && Py.integer(run(get(x, c"inbox"), c"qsize")) >= 16 {
-            pause(s)
-            return
-        }
-        let e = run(h, c"next_event")
-        if e == Py.nil() || e == http(c"NEED_DATA") { return }
-        if e == http(c"PAUSED") {
-            if Py.size(Py.arg(Py.attr(h, c"trailing_data"), 0)) > 0 { pause(s) }
-            return
-        }
-        if kind(e, http(c"Request")) {
-            request(s, e)
-            if flag(s, c"closed") || flag(s, c"ws") { return }
+    if err != Py.nil() {
+        if kind(err, symbol(c"httptools", c"HttpParserUpgrade")) && flag(x, c"upgrade") {
+            set(s, c"pending", Py.slice(data, Py.integer(Py.arg(Py.attr(err, c"args"), 0)), Py.size(data)))
         } else {
-            if kind(e, http(c"Data")) {
-                let data = one(builtin(c"bytes"), Py.attr(e, c"data"))
-                let total = Py.integer(get(x, c"bytes")) + Py.size(data)
-                if total > Py.integer(get(w, c"max_body")) {
-                    reject(s, 413)
-                    return
-                }
-                set(x, c"bytes", Py.num(total))
-                let msg = event(c"http.request")
-                set(msg, c"body", data)
-                set(msg, c"more_body", Py.yes(1))
-                queue_event(x, msg)
-                timer(s, c"reader", 7, get(w, c"read_timeout"))
-            } else {
-                if kind(e, http(c"EndOfMessage")) {
-                    let msg = event(c"http.request")
-                    set(msg, c"body", Py.bytes(c""))
-                    set(msg, c"more_body", Py.yes(0))
-                    queue_event(x, msg)
-                    set(x, c"ended", Py.yes(1))
-                    timer(s, c"reader", 0, 0)
-                } else {
-                    close(s)
-                    return
-                }
-            }
+            reject(s, Py.integer(field(s, c"reject", Py.num(400))))
+            return
         }
     }
-    let _ = send_to(get(w, c"loop"), c"call_soon", callback(8, s))
+    let w = get(s, c"worker")
+    let current = get(s, c"parsing")
+    if current != Py.nil() && flag(current, c"parsed") {
+        if get(current, c"piece") == Py.nil() {
+            let count = Py.integer(field(current, c"unframed", Py.num(0))) + Py.size(data)
+            if count > 16384 {
+                reject(s, 431)
+                return
+            }
+            set(current, c"unframed", Py.num(count))
+        } else {
+            set(current, c"unframed", Py.num(0))
+            flush_body(current, false)
+        }
+        if flag(current, c"inbox") && Py.integer(run(get(current, c"inbox"), c"qsize")) >= 16 { pause(s) }
+        timer(s, c"reader", 7, get(w, c"read_timeout"))
+    } else {
+        if current != Py.nil() || !flag(s, c"exchange") {
+            let prior = Py.integer(field(s, c"head_bytes", Py.num(0)))
+            let size = if prior < 0 && current != Py.nil() { Py.integer(get(current, c"size")) } else { prior + Py.size(data) }
+            if size > 16384 {
+                reject(s, 431)
+                return
+            }
+            set(s, c"head_bytes", Py.num(size))
+            if flag(s, c"idle") { timer(s, c"reader", 7, get(w, c"read_timeout")) }
+        } else {
+            set(s, c"head_bytes", Py.num(0))
+            timer(s, c"reader", 0, 0)
+        }
+    }
+    set(s, c"idle", Py.yes(0))
+    if flag(s, c"pipeline") { pause(s) }
+    if flag(s, c"exchange") && !flag(x, c"task") { launch(s) }
 }
