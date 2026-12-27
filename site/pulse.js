@@ -90,14 +90,15 @@ byId('python').onchange = e => {
   const tag = 'cp' + e.target.value.replace('.', '')
   install.textContent = baseCommand.replaceAll('cp312', tag)
 }
-const study = byId('study'), app = byId('framework'), workload = byId('case')
-const results = byId('results'), clients = byId('clients')
-const servers = ['Pulse', 'Uvicorn', 'Granian', 'Hypercorn']
-const number = value => value.toLocaleString('en-US')
+const study = byId('study'), route = byId('route')
+const clients = byId('clients'), round = byId('round'), results = byId('results')
+const servers = ['Pulse a3', 'Uvicorn', 'Granian', 'Hypercorn', 'Pulse a2', 'Rejected']
 const rules = {
-  ceiling: 'Highest valid requests/s at p99 ≤ 30 ms with zero errors. Client counts can differ. Alpha 1 is a fresh run of the previous release.',
-  target: 'Closest observed p99 to 20 ms for each server. If any misses 18–22 ms, we exclude the entire comparison. No interpolation.',
-  loads: 'Same number of clients for every server. All observations are shown, including p99 values above 30 ms.'
+  repeat: 'First hosted runner · Three rotations. Each server ran the same app with a 10 ms delay or a mix of JSON, upload, stream and delayed I/O.',
+  'stream-check': 'Separate hosted runner · Five rotations with FastAPI mixed traffic. Rejected shows the experimental chunk formatter, which is absent from the release.',
+  target: 'Local host · Each server’s closest p99 to 20 ms. All four servers qualified within 18–22 ms. Client counts differ.',
+  ceiling: 'Local host · Highest valid requests/s at p99 ≤ 30 ms with zero errors. Latency and client counts differ, so this view ranks throughput only.',
+  loads: 'Local host · Equal client counts. This view includes points exceeding 30 ms p99.'
 }
 function cell(kind, value, className='') {
   const node = document.createElement(kind)
@@ -105,47 +106,67 @@ function cell(kind, value, className='') {
   node.className = className
   return node
 }
-function chart(rows) {
-  const mode = study.value
-  byId('count').hidden = mode !== 'loads'
-  const group = rows.find(r => r.app === app.value && r.case === workload.value)
-  // Each point holds valid requests/s, p99 milliseconds, clients and errors.
-  const scores = mode === 'loads' ? group.loads[clients.value] : group[mode]
+function options(input, values, preferred, format=String) {
+  const chosen = values.find(v => String(v) === input.value) ?? preferred
+  input.replaceChildren(...values.map(v => new Option(format(v), v)))
+  input.value = String(values.includes(chosen) ? chosen : values[0])
+}
+function chart(row) {
+  const mode = row.study
+  const scores = row.scores
   const peak = Math.max(...scores.map(r => r[0]))
-  const missed = r => mode === 'target' && (Math.abs(r[1]-20) > 2 || r[3] > 0)
   const header = cell('div', '', 'bar axis')
   for (const name of ['Server', '', 'Req/s', 'p99 (ms)', 'Clients']) header.append(cell('div',name))
   results.replaceChildren(header)
-  function bar(name, r, type) {
-    const row = cell('div', '', 'bar '+type)
+  scores.forEach(([rate,p99,n],i)=>{
+    const bar = cell('div', '', 'bar '+(i===0?'pulse':i>=4?'old':''))
     const track = cell('div', '', 'track')
     const fill = cell('b','')
-    fill.style.width = 100*r[0]/peak+'%'
+    fill.style.width = 100*rate/peak+'%'
     track.append(fill)
-    row.append(cell('div',name), track, cell('code', number(r[0])),
-               cell('code',r[1].toFixed(3)+(missed(r)?' †':''),missed(r)?'miss':''), cell('code',r[2]))
-    results.append(row)
+    bar.append(cell('div',servers[i]), track, cell('code', Math.round(rate).toLocaleString('en-US')),
+               cell('code',p99.toFixed(3)), cell('code',n))
+    results.append(bar)
+  })
+  const [p,u,g] = scores
+  const rivals = [u,g]
+  let verdict
+  if (mode==='ceiling') {
+    const fastest = Math.max(...scores.slice(0,4).map(r=>r[0]))
+    verdict = servers[scores.findIndex(r=>r[0]===fastest)]+' led on throughput among the four current servers.'
+  } else if (rivals.every(r=>p[0]>r[0] && p[1]<=r[1])) {
+    verdict = 'Pulse beat both Uvicorn and Granian at equal or lower p99.'
+  } else if (rivals.every(r=>p[0]<r[0] && p[1]>=r[1])) {
+    verdict = 'Both Uvicorn and Granian beat Pulse at equal or lower p99.'
+  } else {
+    const leader = Math.max(p[0],u[0],g[0])
+    verdict = 'Mixed result. '+servers[[p,u,g].findIndex(r=>r[0]===leader)]+' led the three on throughput.'
   }
-  scores.forEach((r,i)=>bar(servers[i],r,i===0?'pulse':''))
-  if (mode === 'ceiling') bar('Alpha 1', group.control, 'old')
-  const winner = servers[scores.findIndex(r => r[0] === peak)]
-  let verdict = winner + ' had the highest throughput.'
-  if (scores.some(missed)) verdict = 'Excluded from the total. † marks p99 outside 18–22 ms.'
-  else if (mode === 'loads') {
-    const pulse = scores[0], rivals = scores.slice(1,3)
-    if (rivals.every(r=>pulse[0]>r[0] && pulse[1]<=r[1])) verdict = 'Pulse beat Uvicorn and Granian at equal or lower p99.'
-    else if (rivals.every(r=>pulse[0]<r[0] && pulse[1]>=r[1])) verdict = 'Uvicorn and Granian both beat Pulse at equal or lower p99.'
-    else verdict = 'Mixed result. ' + verdict
-  } else if (mode === 'target' && winner === 'Pulse') {
-    verdict += ' At least one rival had lower p99.'
+  if (scores[4]) {
+    const change = 100*(p[0]/scores[4][0]-1)
+    verdict += ' Pulse handled '+Math.abs(change).toFixed(1)+'% '+(change>=0?'more':'fewer')+' requests/s than alpha 2.'
   }
   results.append(cell('p',verdict,'verdict'))
-  byId('rule').textContent = rules[mode]
+  byId('rule').textContent = rules[mode] + (row.round===0 && ['repeat','stream-check'].includes(mode)
+    ? ' Rates and p99s are separate medians and can come from different rounds.' : '')
 }
 fetch('results.json').then(response=>{
   if (!response.ok) throw Error('No measurements')
   return response.json()
 }).then(rows=>{
-  for(const input of [study,app,workload,clients]) input.onchange = () => chart(rows)
-  chart(rows)
+  function refresh() {
+    const data = rows.filter(r=>r.study===study.value)
+    const unique = key => [...new Set(data.map(r=>r[key]))]
+    options(route,unique('route'),'FastAPI / Delayed I/O')
+    options(clients,unique('clients'),32)
+    options(round,unique('round'),0,v=>v?'Round '+v:'Median')
+    byId('count').hidden = unique('clients').length===1
+    byId('round-label').hidden = unique('round').length===1
+    chart(data.find(r=>r.route===route.value && r.clients===Number(clients.value) && r.round===Number(round.value)))
+  }
+  study.onchange = refresh
+  const choose = () => chart(rows.find(r=>r.study===study.value && r.route===route.value &&
+    r.clients===Number(clients.value) && r.round===Number(round.value)))
+  for(const input of [route,clients,round]) input.onchange = choose
+  refresh()
 }).catch(()=>results.textContent='Open the full comparison below to see the measurements.')

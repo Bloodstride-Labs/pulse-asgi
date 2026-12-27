@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0a3
+
+[Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a3) · [Scheduling PR](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) · [Benchmarks and losses](bench/scheduling/RESULTS.md)
+
+- Start eligible HTTP applications in isolated asyncio tasks up to their first suspension. Respect custom task factories and keep pipelined requests ordered.
+- Reuse active idle and request timers, recheck absolute deadlines on wakeup and keep read and write limits independent.
+- Reduce Python callback allocations and classify HTTP field names in Blood. Five new tests cover custom factories, request isolation and stale timeouts.
+- Retain the scheduling implementation from f4527ce. A direct chunk formatter regressed under mixed traffic and was removed.
+
+### Upgrading from alpha 2
+
+The CLI, app entry point and dependency ranges are unchanged. Install the wheel for your interpreter into a new environment, run `python -m pip check` and verify a request on a separate port. Test any code that depends on the order in which callbacks start. A handler can now run before the next event-loop turn. Keep the alpha 2 environment for [rollback](docs/operations.md).
+
 ## 0.1.0a2
 
 [Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a2) · [HTTP optimization PR](https://github.com/Bloodstride-Labs/pulse-asgi/pull/1) · [Benchmarks and losses](bench/optimization/RESULTS.md)
