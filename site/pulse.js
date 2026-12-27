@@ -131,7 +131,7 @@ function chart(row) {
                cell('code',p99.toFixed(3)), cell('code',n))
     results.append(bar)
   })
-  const [p,a3,a4,u,g] = scores
+  const [p,a3,,u,g] = scores
   const comparison = [[a3,'alpha 3'],[u,'Uvicorn'],[g,'Granian']]
   const label = row.round===0 && mode!=='components' ? 'On the medians, ' : 'In this window, '
   const wins = comparison.filter(([r])=>p[0]>r[0] && p[1]<=r[1] && !p[3] && !r[3])
@@ -142,13 +142,13 @@ function chart(row) {
       : label+servers[0]+' met the win rule against '+wins.length+' of 3 targets.'
   results.append(cell('p',verdict,'verdict'))
   const delta = cell('div','','deltas')
-  for (const [i,other] of [a3,a4].entries()) {
-    const rate = 100*(p[0]/other[0]-1)
+  for (const [i,other] of scores.slice(1).entries()) {
+    const rate = other[0] > 0 ? 100*(p[0]/other[0]-1) : null
     const latency = p[1]-other[1]
     const signed = (n,digits) => (n>0?'+':'')+n.toFixed(digits)
     const pair = cell('div','')
-    pair.append(cell('small','VS ALPHA '+(i+3)),
-                cell('code',signed(rate,2)+'% req/s',rate<0?'loss':''),
+    pair.append(cell('small','VS '+servers[i+1].toUpperCase()),
+                cell('code',rate===null?'No rate baseline':signed(rate,2)+'% req/s',rate<0?'loss':''),
                 cell('code',signed(latency,3)+' ms p99',latency>0?'loss':''))
     delta.append(pair)
   }
@@ -158,7 +158,7 @@ function chart(row) {
   if (mode!=='components') note += row.round===0
     ? ' Rates and p99s are separate medians of six rounds.'
     : ' Showing one paired round of six.'
-  byId('rule').textContent = note+' Lower p99 is better.'
+  byId('rule').textContent = note+' Deltas compare '+servers[0]+' to each row. Higher req/s and lower p99 are better.'
 }
 fetch('results.json').then(response=>{
   if (!response.ok) throw Error('No measurements')

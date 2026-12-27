@@ -56,6 +56,8 @@ Start with `pulse-asgi main:app --workers 2 --limit 128` behind a TLS reverse pr
 
 **At 64 clients, the alpha 5 implementation served more valid FastAPI requests per second at lower median p99 than alpha 3, Uvicorn and Granian on both hosts.** It beat all three simultaneously in **4 of 6** hosted rounds and **5 of 6** local rounds. Each rate and p99 below is a separate median, so the paired counts matter.
 
+[Compare all five baselines](https://pulse-asgi.vercel.app/#benchmarks) using the same worker, clients and workload. The explorer reports throughput and p99 differences against Uvicorn, Granian, Hypercorn and Pulse alphas 3 and 4. Hypercorn and alpha 4 are additional comparisons outside the original three-target win rule.
+
 ### FastAPI mixed traffic at 64 clients
 
 <!-- joint64:start -->
