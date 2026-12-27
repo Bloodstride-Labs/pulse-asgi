@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0a5
+
+[Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a5) · [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12) · [All trials and losses](bench/joint64/RESULTS.md)
+
+- Reuse connection callbacks and reduce temporary allocations during chunk framing.
+- Share one scheduled flush across waiting HTTP streams on a worker. Buffers and payloads remain separate per connection.
+- Add `--unbuffered` for direct writes and tests for interleaved streams, mutable buffers, chunk boundaries, pipelining and immediate progress.
+
+### Upgrading from alpha 4
+
+The first block still goes directly to the transport. Small, immutable intermediate HTTP/1.1 chunks can now be grouped. The worker requests a flush after 2 ms. An overloaded event loop can take longer. Use `--unbuffered` if individual event delivery is latency-sensitive. WebSocket and fixed-length response writes are unchanged.
+
+Install the wheel for your CPython version into a fresh virtual environment with the current application dependencies. Run `python -m pip check`, test normal and streaming requests on a separate port, and keep the previous environment for [rollback](docs/operations.md).
+
+At 64 clients, the measured alpha 5 implementation beat alpha 3, Uvicorn and Granian on both hosts by the median rule. It added 3.770 ms to local p99 against alpha 4. The advantage over alpha 3 on hosted throughput was 1.24%. See the [study design](bench/joint64/README.md) for experimental builds and exclusions.
+
 ## 0.1.0a4
 
 [Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a4) · [Mixed traffic PR](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) · [Measurements and losses](bench/mixed64/RESULTS.md)

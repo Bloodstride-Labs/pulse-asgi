@@ -2,6 +2,8 @@
 
 [All observations and losses](RESULTS.md) · [Combined CSV](points.csv) · [Issue #10](https://github.com/Bloodstride-Labs/pulse-asgi/issues/10) · [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12)
 
+Alpha 5 uses the same server sources as the shared-flush development build. The recorded trials used version 0.1.0a5.dev0. The driver at the release tag expects the release wheel. Use the measured commits below to reproduce the original versions.
+
 ## Decision and limits
 
 Alpha 3, Uvicorn with standard extras and Granian in ASGI mode are the three targets. Alpha 4 and Hypercorn are additional controls. A build must serve more valid requests per second and have no higher p99 than **each of the three targets**, with zero errors, on each machine. The comparison uses the six unrounded rates and six unrounded nearest-rank p99s at 64 clients. Their medians are separate statistics. The paired round counts require all three wins simultaneously in the same round. This is a comparison of observed rates and quantiles, not a significance test.

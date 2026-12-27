@@ -10,20 +10,14 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
-## Development build
+## Install 0.1.0a5
 
-[PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12) tests bounded buffering for small, intermediate HTTP chunks. The shared-flush build served more FastAPI mixed requests per second at lower median p99 than alpha 3, Uvicorn and Granian on both hosts at 64 clients. It met that rule in four of six hosted rounds and five of six local rounds. Local p99 was worse than alpha 4. [Full data, losses and exclusions](bench/joint64/RESULTS.md) · [Reproduction steps](bench/joint64/README.md)
+[Alpha 5](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a5) includes [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12). Each worker shares one scheduled flush across active HTTP streams. Each connection owns its own data. The first block goes straight to the transport. Small intermediate chunks can be combined, with a flush requested after 2 ms. Use `--unbuffered` for direct writes when individual event timing matters. See [upgrade notes](CHANGELOG.md) and [buffer limits](docs/operations.md).
 
-This branch changes the timing of intermediate chunks. Use `--unbuffered` for direct writes. The published alpha 4 wheel below does not include this change.
-
-## Install 0.1.0a4
-
-[Alpha 4](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a4) includes [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8). While a worker has an open HTTP response stream, it queues new application tasks so existing streams can make progress. Blood reuses the last chunk-size line within a response and writes each payload immediately. See [performance](#performance) and [upgrade notes](CHANGELOG.md).
-
-Use a virtual environment on Linux x86-64 with glibc 2.34 or newer. The example uses CPython 3.12. The release also includes [3.13](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/pulse_asgi-0.1.0a4-cp313-cp313-manylinux_2_34_x86_64.whl) and [3.14](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/pulse_asgi-0.1.0a4-cp314-cp314-manylinux_2_34_x86_64.whl) wheels, a Python source distribution and [SHA256SUMS](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/SHA256SUMS).
+Use a virtual environment on Linux x86-64 with glibc 2.34 or newer. The example uses CPython 3.12. The release also includes [3.13](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/pulse_asgi-0.1.0a5-cp313-cp313-manylinux_2_34_x86_64.whl) and [3.14](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/pulse_asgi-0.1.0a5-cp314-cp314-manylinux_2_34_x86_64.whl) wheels, a Python source distribution and [SHA256SUMS](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/SHA256SUMS).
 
 ```sh
-python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/pulse_asgi-0.1.0a4-cp312-cp312-manylinux_2_34_x86_64.whl
+python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/pulse_asgi-0.1.0a5-cp312-cp312-manylinux_2_34_x86_64.whl
 pulse-asgi main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -60,32 +54,32 @@ Start with `pulse-asgi main:app --workers 2 --limit 128` behind a TLS reverse pr
 
 ## Performance
 
-**At 64 clients, Pulse led Uvicorn and Granian on both median throughput and p99 on both hosts.** It met that rule in all six paired rounds on the GitHub runner and three of six locally. The rate and p99 medians are computed separately, so the paired-round counts matter.
+**At 64 clients, the alpha 5 implementation served more valid FastAPI requests per second at lower median p99 than alpha 3, Uvicorn and Granian on both hosts.** It beat all three simultaneously in **4 of 6** hosted rounds and **5 of 6** local rounds. Each rate and p99 below is a separate median, so the paired counts matter.
 
 ### FastAPI mixed traffic at 64 clients
 
-Six five-second rounds per host used the same app, one worker on one logical CPU, keep-alive and no access logs. Each client rotated through JSON, a 64 KiB upload, eight streaming chunks and a 10 ms async delay. Each server occupied every launch position once. The table shows valid requests per second and p99 in milliseconds. Compare servers within each host.
-
-<!-- mixed64:start -->
+<!-- joint64:start -->
 
 | Server | GitHub req/s | GitHub p99 ms | Local req/s | Local p99 ms |
 |---|---:|---:|---:|---:|
-| Pulse a4 | 10,100.0 | 18.835 | 2,401.0 | 82.569 |
-| Pulse a2 | 9,150.8 | 18.852 | 2,577.0 | 83.883 |
-| Pulse a3 | 10,135.2 | 19.346 | 2,496.9 | 87.816 |
-| Uvicorn | 8,183.3 | 26.002 | 2,280.4 | 90.565 |
-| Granian | 7,765.4 | 24.502 | 1,861.1 | 90.847 |
-| Hypercorn | 3,438.5 | 39.992 | 864.9 | 172.513 |
+| Pulse a5 | 10,452.2 | 18.744 | 3,302.4 | 61.264 |
+| Pulse a3 | 10,324.7 | 19.204 | 2,408.2 | 98.164 |
+| Pulse a4 | 10,234.2 | 19.262 | 3,248.5 | 57.494 |
+| Uvicorn | 8,194.4 | 26.405 | 2,594.1 | 83.586 |
+| Granian | 7,668.1 | 24.588 | 2,011.2 | 86.405 |
+| Hypercorn | 3,417.3 | 39.692 | 1,042.6 | 150.675 |
 
-<!-- mixed64:end -->
+<!-- joint64:end -->
 
-**Losses against prior releases.** On the hosted runner, alpha 4 served 10.37% more requests per second than alpha 2, but 0.35% fewer than alpha 3. Its p99 was 0.511 ms lower than alpha 3. On the local WSL2 host, throughput fell 6.83% against alpha 2 and 3.84% against alpha 3, even as p99 improved against both.
+**Where Pulse lost.** On the local WSL2 host, alpha 5 handled 1.66% more requests per second than alpha 4 but added **3.770 ms** to p99. On the GitHub runner, Granian served more requests per second than alpha 5 at 16 and 32 clients. The hosted advantage over alpha 3 at 64 clients was only **1.24%** in throughput and **0.460 ms** in p99.
 
-The original 12% throughput drop between alpha 2 and alpha 3 did not recur consistently. In a separate ten-second local check, alpha 4 beat alpha 2 by 19.90% on throughput but trailed alpha 3 by 6.89%. The short, noisy trials do not establish a universal recovery or a general performance lead. At 16 clients on the hosted runner, Granian led alpha 4 on both rate and p99.
+The initial direct-write build missed the three-way target on both hosts. The per-connection timer passed on the hosted runner and missed on the clean local rerun. An earlier local run overlapped a soak test. Its 108 windows remain in the report, marked excluded. We repeated the entire run. The shared-flush implementation was the only one to pass on both hosts.
 
-The [measured candidate](https://github.com/Bloodstride-Labs/pulse-asgi/commit/4e844b64535885d0656bc0c0541cc39fa382701e) had the same server source as this release and development version metadata. Across 306 measurement points, 3,637,021 timed responses passed status and body validation. A separate two-minute soak at 64 clients completed 367,675 valid responses.
+The [measured build](https://github.com/Bloodstride-Labs/pulse-asgi/commit/664a71b9fb15786b51b3fe97aebd69992b9b8d13) used the same server sources as alpha 5 with development version metadata. The six-round test used one worker on one logical CPU, persistent connections and the same FastAPI handlers for JSON, a 64 KiB upload, eight streamed blocks and a 10 ms asynchronous delay. Each server occupied each launch position once. Compare servers within a host and experiment. The short loopback trials do not establish a general performance lead.
 
-[Interactive results](https://pulse-asgi.vercel.app/#benchmarks) · [All rounds, losses, CPU, memory and startup](bench/mixed64/RESULTS.md) · [CSV](bench/mixed64/points.csv) · [Profiles and methods](bench/mixed64/README.md) · [Earlier studies](bench/README.md)
+Across the full study, 8,661,793 responses passed validation in 828 windows, including earlier builds and the excluded run. A separate two-minute soak of the retained build completed 509,457 valid responses with 64 clients.
+
+[Interactive results](https://pulse-asgi.vercel.app/#benchmarks) · [All rounds and losses](bench/joint64/RESULTS.md) · [CSV](bench/joint64/points.csv) · [Profiles and methods](bench/joint64/README.md) · [Earlier studies](bench/README.md)
 
 ## Development
 

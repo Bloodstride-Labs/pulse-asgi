@@ -11,7 +11,7 @@ from . import mixed64
 async def compare(folder, components):
     # The release controls change; the client, app, CPU layout and windows don't.
     mixed64.SERVERS = ("a3","granian","candidate","hypercorn","a4","uvicorn")
-    mixed64.VERSIONS = {"a3":"0.1.0a3","a4":"0.1.0a4","candidate":"0.1.0a5.dev0"}
+    mixed64.VERSIONS = {"a3":"0.1.0a3","a4":"0.1.0a4","candidate":"0.1.0a5"}
     await mixed64.study(folder,components)
     record = folder/"environment.json"
     info = json.loads(record.read_text())

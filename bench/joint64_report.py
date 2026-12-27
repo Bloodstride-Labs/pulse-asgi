@@ -96,6 +96,54 @@ def diagnostics(lines):
     table(lines,["Build","Responses","Incoming","Header","Start","Nonfinal sends","Final send","Done"],result)
 
 
+def publish(studies):
+    """Regenerate the public table and every interactive view from verified windows."""
+    project = ROOT.parents[1]
+    views = []
+    primary = {}
+    names = {"json":"JSON", "upload":"64 KiB upload", "stream":"Streaming", "delay":"Delayed I/O"}
+
+    def add(key, route, clients, rep, rows):
+        scores = [[r["rps"],r["p99_ms"],clients,r["errors"]] for r in rows]
+        views.append(dict(study=key,route=route,clients=clients,round=rep,scores=scores))
+
+    for key, rows in studies.items():
+        if key=="components":
+            for case in CASES:
+                for n in LEVELS:
+                    group=[next(r for r in rows if r["case"]==case and r["concurrency"]==n
+                                and r["server"]==server) for server in ORDER]
+                    add(key,names[case],n,0,group)
+            continue
+        for n in LEVELS:
+            rounds, stats = load_groups(rows,n)
+            add(key,"Mixed traffic",n,0,stats)
+            for i,group in enumerate(rounds,1):
+                add(key,"Mixed traffic",n,i,group)
+            if n==64 and key.startswith("grouped-"):
+                require(len(rounds)==6, "incomplete release comparison")
+                primary[key]=stats
+
+    require(len(views)==159 and all(len(v["scores"])==6 for v in views),"chart coverage")
+    (project/"site/results.json").write_text(
+        "[\n"+",\n".join(json.dumps(v,separators=(",",":")) for v in views)+"\n]\n",
+        encoding="utf8",newline="\n")
+    body=[]
+    for i,title in enumerate(("Pulse a5","Pulse a3","Pulse a4",*TITLES[3:])):
+        cells=[title]
+        for key in ("grouped-hosted","grouped-local"):
+            stat=primary[key][i]
+            cells.extend([f"{stat['rps']:,.1f}",f"{stat['p99_ms']:.3f}"])
+        body.append(cells)
+    lines=[]
+    table(lines,["Server","GitHub req/s","GitHub p99 ms","Local req/s","Local p99 ms"],body)
+    readme=project/"README.md"
+    before,start,rest=readme.read_text(encoding="utf8").partition("<!-- joint64:start -->")
+    _,end,after=rest.partition("<!-- joint64:end -->")
+    require(start and end,"missing README markers")
+    readme.write_text(before+start+"\n\n"+"\n".join(lines)+"\n"+end+after,encoding="utf8",newline="\n")
+
+
 def main():
     studies={key:check_study(key) for key in
              ("hosted","local","components","second-hosted","second-local","replay-local",
@@ -192,6 +240,7 @@ def main():
               f"with 64 clients. The last sample recorded {final['samples'][-1][3]} open descriptors. "
               "It ran after the benchmarks and is excluded from the timed comparison.", ""]
     (ROOT/"RESULTS.md").write_text("\n".join(lines),encoding="utf8",newline="\n")
+    publish(studies)
     print("\n".join(lines[:30]))
 
 

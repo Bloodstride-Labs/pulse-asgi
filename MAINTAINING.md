@@ -26,7 +26,9 @@ Run builds from a clean tree so the globs select one artifact each. The soak tes
 
 ## Performance checks
 
-Run `python -m bench.mixed64_report` to verify the [alpha 4 raw data](bench/mixed64/README.md) and regenerate the tables, figure, README and site data. Keep the two hosts and the longer local follow-up separate.
+Use `python -m bench.joint64_report` to verify the [alpha 5 comparison](bench/joint64/README.md) and regenerate its tables, charts, README and website data. Distinguish the shared-flush release from the direct-write and per-connection experiments. Keep the excluded run separate from the complete local replacement.
+
+Run `python -m bench.mixed64_report` to verify the [alpha 4 raw data](bench/mixed64/README.md) and regenerate its historical tables and figure. Keep the two hosts and the longer local follow-up separate.
 
 See [the scheduling study](bench/scheduling/README.md) for the alpha 3 methods. Run `python -m bench.latency_report` to validate those records and regenerate the historical scheduling tables and chart.
 

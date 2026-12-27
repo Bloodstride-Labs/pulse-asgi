@@ -36,7 +36,7 @@ Point DNS at the proxy and configure the required ports and certificate storage.
 
 Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
 
-## Development branch · HTTP send buffering
+## HTTP send buffering in 0.1.0a5
 
 Small intermediate chunks in HTTP/1.1 chunked responses can be combined in the server’s send buffer. The first block goes directly to the transport. The worker schedules a flush after 2 ms and never extends that deadline on later sends. Actual client delivery can be later when the loop is busy. Each connection owns its own bytes. The worker shares only the flush callback. Final blocks, direct writes and pressure drain queued bytes early.
 

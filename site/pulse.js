@@ -92,12 +92,15 @@ byId('python').onchange = e => {
 }
 const study = byId('study'), route = byId('route')
 const clients = byId('clients'), round = byId('round'), results = byId('results')
-const servers = ['Pulse a4', 'Pulse a2', 'Pulse a3', 'Uvicorn', 'Granian', 'Hypercorn']
 const rules = {
-  hosted: 'GitHub runner · FastAPI mixed traffic.',
-  local: 'Local WSL2 host · FastAPI mixed traffic.',
-  confirm: 'Separate WSL2 follow-up · FastAPI mixed traffic, ten seconds per window. Only Pulse builds were tested.',
-  components: 'Local WSL2 host · One two-second window per route and client count, outside the mixed run.'
+  'grouped-hosted': ['Pulse a5', 'GitHub runner · Shared flush · FastAPI mixed traffic.'],
+  'grouped-local': ['Pulse a5', 'Local WSL2 host · Shared flush · FastAPI mixed traffic.'],
+  hosted: ['Direct', 'Earlier direct-write experiment on its own GitHub runner.'],
+  local: ['Direct', 'Earlier direct-write experiment on the local WSL2 host.'],
+  components: ['Direct', 'Earlier direct-write experiment · One two-second local window per route and load.'],
+  'second-hosted': ['Timer', 'Earlier per-connection timer experiment on its own GitHub runner.'],
+  'replay-local': ['Timer', 'Complete local rerun of the per-connection timer experiment with no concurrent soak.'],
+  'second-local': ['Timer', 'Excluded from selection. A soak overlapped part of the first two local rounds.']
 }
 function cell(kind, value, className='') {
   const node = document.createElement(kind)
@@ -113,6 +116,7 @@ function options(input, values, preferred, format=String) {
 function chart(row) {
   const mode = row.study
   const scores = row.scores
+  const servers = [rules[mode][0], "Pulse a3", "Pulse a4", "Uvicorn", "Granian", "Hypercorn"]
   const peak = Math.max(...scores.map(r => r[0]))
   const header = cell('div', '', 'bar axis')
   for (const name of ['Server', '', 'Req/s', 'p99 (ms)', 'Clients']) header.append(cell('div',name))
@@ -127,35 +131,30 @@ function chart(row) {
                cell('code',p99.toFixed(3)), cell('code',n))
     results.append(bar)
   })
-  const [p,a2,a3,u,g] = scores
-  const rivals = [u,g]
+  const [p,a3,a4,u,g] = scores
+  const comparison = [[a3,'alpha 3'],[u,'Uvicorn'],[g,'Granian']]
   const label = row.round===0 && mode!=='components' ? 'On the medians, ' : 'In this window, '
-  let verdict = ''
-  if (mode==='confirm') {
-    verdict = 'Pulse builds only. '
-  } else if (rivals.every(r=>p[0]>r[0] && p[1]<=r[1])) {
-    verdict = label+'Pulse beat both Uvicorn and Granian at equal or lower p99. '
-  } else if (rivals.every(r=>p[0]<r[0] && p[1]>=r[1])) {
-    verdict = label+'Uvicorn and Granian both beat Pulse at equal or lower p99. '
-  } else {
-    const leader = [0,3,4].reduce((a,b)=>scores[b][0]>scores[a][0]?b:a)
-    verdict = 'Mixed result. '+servers[leader]+' led the three on throughput. '
-  }
+  const wins = comparison.filter(([r])=>p[0]>r[0] && p[1]<=r[1] && !p[3] && !r[3])
+  const verdict = mode==='second-local'
+    ? 'Excluded run. A concurrent soak affected this trial. Select Timer · Local rerun for the replacement data.'
+    : wins.length===3
+      ? label+servers[0]+' beat alpha 3, Uvicorn and Granian at equal or lower p99.'
+      : label+servers[0]+' met the win rule against '+wins.length+' of 3 targets.'
   results.append(cell('p',verdict,'verdict'))
   const delta = cell('div','','deltas')
-  for (const [i,other] of [a2,a3].entries()) {
+  for (const [i,other] of [a3,a4].entries()) {
     const rate = 100*(p[0]/other[0]-1)
     const latency = p[1]-other[1]
     const signed = (n,digits) => (n>0?'+':'')+n.toFixed(digits)
     const pair = cell('div','')
-    pair.append(cell('small','VS ALPHA '+(i+2)),
+    pair.append(cell('small','VS ALPHA '+(i+3)),
                 cell('code',signed(rate,2)+'% req/s',rate<0?'loss':''),
                 cell('code',signed(latency,3)+' ms p99',latency>0?'loss':''))
     delta.append(pair)
   }
   results.append(delta)
-  let note = rules[mode]
-  if (mode==='local'||mode==='hosted') note += ' '+(row.clients===64?'Five':'Two')+' seconds per window.'
+  let note = rules[mode][1]
+  if (mode!=='components') note += ' '+(row.clients===64?'Five':'Two')+' seconds per window.'
   if (mode!=='components') note += row.round===0
     ? ' Rates and p99s are separate medians of six rounds.'
     : ' Showing one paired round of six.'

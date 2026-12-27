@@ -1,6 +1,6 @@
 # Loopback measurements
 
-[Alpha 3, Uvicorn and Granian at 64 clients](joint64/RESULTS.md) compares three implementations in [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12). See the [methods and exclusions](joint64/README.md) before comparing hosts or trials.
+[Alpha 3, Uvicorn and Granian at 64 clients](joint64/RESULTS.md) compares the shared-flush implementation released in alpha 5 with the earlier experiments in [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12). See the [methods and exclusions](joint64/README.md) before comparing hosts or trials.
 
 [FastAPI mixed traffic at 64 clients](mixed64/RESULTS.md) compares the alpha 4 implementation in [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) with both published controls, Uvicorn, Granian and Hypercorn. The [methods](mixed64/README.md) describe why the two hosts are reported separately.
 
@@ -26,7 +26,7 @@ gcc -Wall -O2 -shared -fPIC $(python3-config --includes) bridge.c .work/libpulse
 python -m bench.run --out .work/replay
 ```
 
-Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.mixed64_report`.
+Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.joint64_report`.
 
 ## Experimental design
 
