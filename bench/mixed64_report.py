@@ -172,6 +172,47 @@ def profile(lines):
     table(lines,["Build",*columns.values()],result)
 
 
+def publish(trials):
+    """Generate the public comparison from the same validated observations."""
+    project = ROOT.parents[1]
+    medians, views = {}, []
+    labels = {"mixed":"Mixed traffic","json":"JSON","upload":"64 KiB upload",
+              "stream":"Streaming","delay":"Delayed I/O"}
+    for study, rows in trials.items():
+        names = ORDER[:3] if study=="confirm" else ORDER
+        for case in (CASES if study=="components" else ("mixed",)):
+            for n in ((64,) if study=="confirm" else LEVELS):
+                samples = [[r for r in rows if r["case"]==case and r["concurrency"]==n
+                            and r["server"]==name] for name in names]
+                groups = list(zip(*samples))
+                if len(groups)>1:
+                    stats = [center(items) for items in samples]
+                    groups.insert(0,stats)
+                    if study in ("hosted","local") and n==64:
+                        medians[study] = stats
+                for rep,group in enumerate(groups):
+                    views.append(dict(study=study,route=labels[case],clients=n,round=rep,
+                                      scores=[[r["rps"],r["p99_ms"],n,r["errors"]] for r in group]))
+    require(len(views)==61 and sum(len(r["scores"]) for r in views)==345,"public views")
+    (project/"site/results.json").write_text(
+        "[\n"+",\n".join(json.dumps(r,separators=(",",":")) for r in views)+"\n]\n",
+        encoding="utf8",newline="\n")
+    rows=[]
+    for i,name in enumerate(("Pulse a4","Pulse a2","Pulse a3","Uvicorn","Granian","Hypercorn")):
+        cells=[name]
+        for host in ("hosted","local"):
+            point=medians[host][i]
+            cells.extend([f"{point['rps']:,.1f}",f"{point['p99_ms']:.3f}"])
+        rows.append(cells)
+    block=[]
+    table(block,["Server","GitHub req/s","GitHub p99 ms","Local req/s","Local p99 ms"],rows)
+    readme=project/"README.md"
+    before,start,rest=readme.read_text(encoding="utf8").partition("<!-- mixed64:start -->")
+    _,end,after=rest.partition("<!-- mixed64:end -->")
+    require(start and end,"missing README table markers")
+    readme.write_text(before+start+"\n\n"+"\n".join(block)+"\n"+end+after,encoding="utf8",newline="\n")
+
+
 def main():
     trials = {k:load(k) for k in ("hosted","local","components","confirm")}
     lines = ["# FastAPI mixed traffic at 64 clients", "",
@@ -215,6 +256,7 @@ def main():
               f"{soak['valid']:,} valid mixed requests. The last sample recorded "
               f"{soak['samples'][-1][3]} open file descriptors. It is excluded from the load tables.", ""]
     (ROOT/"RESULTS.md").write_text("\n".join(lines),encoding="utf8",newline="\n")
+    publish(trials)
     print("\n".join(lines[:32]))
 
 

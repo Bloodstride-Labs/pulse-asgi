@@ -19,7 +19,7 @@ import psutil
 from .run import BASE, CLOCK, COMMANDS, JSON, measure
 
 SERVERS = ("a2","granian","candidate","hypercorn","a3","uvicorn")
-VERSIONS = {"a2":"0.1.0a2","a3":"0.1.0a3","candidate":"0.1.0a4.dev0"}
+VERSIONS = {"a2":"0.1.0a2","a3":"0.1.0a3","candidate":"0.1.0a4"}
 LEVELS = (64,16,32)
 
 
