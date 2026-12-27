@@ -10,7 +10,7 @@ The fixed sweep and the latency-targeted trials answer different questions. One 
 
 ## What changed
 
-The released server used h11 to parse requests and generate response events and asyncio's built-in event loop. The [JSON profile](before/json.csv) recorded 5,901 socket sends for 2,949 measured requests plus readiness. h11 processed 14,750 events and normalized 5,900 sets of headers in that run. Extension dispatch accounted for 566 ms of self time, including C operations the Python profiler cannot resolve. [Other workloads](before/runs.jsonl) also spent substantial time in dispatch.
+Alpha 1 used h11 to parse requests and generate response events and asyncio's built-in event loop. The [JSON profile](before/json.csv) recorded 5,901 socket sends for 2,949 measured requests plus readiness. h11 processed 14,750 events and normalized 5,900 sets of headers in that run. Extension dispatch accounted for 566 ms of self time, including C operations the Python profiler cannot resolve. [Other workloads](before/runs.jsonl) also spent substantial time in dispatch.
 
 The [pilot](https://github.com/Bloodstride-Labs/pulse-asgi/commit/175d14fd396690b1ebf8b476870e415a0acab979) uses the maintained httptools request parser and uvloop. Parser callbacks enter Blood. Blood owns ASGI state, limits, ordering, response validation, chunk lengths and connection reuse. It coalesces body fragments from a transport read, delays queue allocation until necessary, and combines headers and the first body block for small responses. The CPython bridge caches only literal keys supplied by the compiled program. It exposes a generic read-only byte visitor to Blood. WebSockets still use wsproto.
 
@@ -41,7 +41,7 @@ The fixed sweep uses two seconds per point at 1, 4, 16, 32 and 64 clients. The f
 
 Use Linux x86-64 with four available logical CPUs, CPython 3.12.16, Blood 0.0.25, Clang 19.1.7 and GCC 12.2.0. The recorded generic-CPU candidate wheel had SHA-256 `6daf2402187a7e72250be0d005be5aae5757462c31cea12352ee72742feb7044`. The [published control wheel](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a1/pulse_asgi-0.1.0a1-cp312-cp312-manylinux_2_34_x86_64.whl) had SHA-256 `e2487f9a305c96dba348f5b39c93bda66437796997c00788681f71b25cb660bd`. Build timestamps can change wheel hashes.
 
-Start in a fresh checkout of this PR with a clean virtual environment. These commands write new data under .work/experiment. The installed-wheel trials run away from the importable source package.
+Start in a fresh checkout of the [study revision](https://github.com/Bloodstride-Labs/pulse-asgi/tree/5ae706914770e115df55c10db4d8219373d6666e) with a clean virtual environment. The alpha 2 release retains the measured server sources and changes the version from 0.1.0a2.dev0 to 0.1.0a2. These commands write new data under .work/experiment. The installed-wheel trials run away from the importable source package.
 
 ```sh
 set -eu

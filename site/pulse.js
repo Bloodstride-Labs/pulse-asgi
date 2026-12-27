@@ -84,19 +84,68 @@ document.querySelectorAll('[data-copy],[data-install]').forEach(btn=>btn.onclick
   }catch{btn.textContent='Select text'}
   setTimeout(()=>btn.textContent='Copy',1800)
 })
-const app=document.querySelector('#framework'), workload=document.querySelector('#case'), results=document.querySelector('#results')
-fetch('results.json').then(r=>r.json()).then(rows=>{
-  function chart(){
-    const scores=rows.filter(r=>r.app===app.value&&r.case===workload.value)
-    const peak=Math.max(1,...scores.map(r=>r.rps))
-    results.replaceChildren()
-    for(const name of ['Pulse','Uvicorn','Granian','Hypercorn']){
-      const r=scores.find(r=>r.server===name.toLowerCase())
-      const row=document.createElement('div'), bar=document.createElement('div'), fill=document.createElement('b'), num=document.createElement('code')
-      row.className='bar';fill.style.width=(r?100*r.rps/peak:0)+'%'
-      num.textContent=r?Math.round(r.rps).toLocaleString('en-US')+' /s · '+r.p99_ms.toFixed(1)+' ms':'No qualifying run'
-      bar.append(fill);row.append(name,bar,num);results.append(row)
-    }
+const byId = id => document.getElementById(id)
+const install = byId('install'), baseCommand = install.textContent
+byId('python').onchange = e => {
+  const tag = 'cp' + e.target.value.replace('.', '')
+  install.textContent = baseCommand.replaceAll('cp312', tag)
+}
+const study = byId('study'), app = byId('framework'), workload = byId('case')
+const results = byId('results'), clients = byId('clients')
+const servers = ['Pulse', 'Uvicorn', 'Granian', 'Hypercorn']
+const number = value => value.toLocaleString('en-US')
+const rules = {
+  ceiling: 'Highest valid requests/s at p99 ≤ 30 ms with zero errors. Client counts can differ. Alpha 1 is a fresh run of the previous release.',
+  target: 'Closest observed p99 to 20 ms for each server. If any misses 18–22 ms, we exclude the entire comparison. No interpolation.',
+  loads: 'Same number of clients for every server. All observations are shown, including p99 values above 30 ms.'
+}
+function cell(kind, value, className='') {
+  const node = document.createElement(kind)
+  node.textContent = value
+  node.className = className
+  return node
+}
+function chart(rows) {
+  const mode = study.value
+  byId('count').hidden = mode !== 'loads'
+  const group = rows.find(r => r.app === app.value && r.case === workload.value)
+  // Each point holds valid requests/s, p99 milliseconds, clients and errors.
+  const scores = mode === 'loads' ? group.loads[clients.value] : group[mode]
+  const peak = Math.max(...scores.map(r => r[0]))
+  const missed = r => mode === 'target' && (Math.abs(r[1]-20) > 2 || r[3] > 0)
+  const header = cell('div', '', 'bar axis')
+  for (const name of ['Server', '', 'Req/s', 'p99 (ms)', 'Clients']) header.append(cell('div',name))
+  results.replaceChildren(header)
+  function bar(name, r, type) {
+    const row = cell('div', '', 'bar '+type)
+    const track = cell('div', '', 'track')
+    const fill = cell('b','')
+    fill.style.width = 100*r[0]/peak+'%'
+    track.append(fill)
+    row.append(cell('div',name), track, cell('code', number(r[0])),
+               cell('code',r[1].toFixed(3)+(missed(r)?' †':''),missed(r)?'miss':''), cell('code',r[2]))
+    results.append(row)
   }
-  app.onchange=workload.onchange=chart;chart()
-}).catch(()=>results.textContent='Open the raw results on GitHub to see the comparison.')
+  scores.forEach((r,i)=>bar(servers[i],r,i===0?'pulse':''))
+  if (mode === 'ceiling') bar('Alpha 1', group.control, 'old')
+  const winner = servers[scores.findIndex(r => r[0] === peak)]
+  let verdict = winner + ' had the highest throughput.'
+  if (scores.some(missed)) verdict = 'Excluded from the total. † marks p99 outside 18–22 ms.'
+  else if (mode === 'loads') {
+    const pulse = scores[0], rivals = scores.slice(1,3)
+    if (rivals.every(r=>pulse[0]>r[0] && pulse[1]<=r[1])) verdict = 'Pulse beat Uvicorn and Granian at equal or lower p99.'
+    else if (rivals.every(r=>pulse[0]<r[0] && pulse[1]>=r[1])) verdict = 'Uvicorn and Granian both beat Pulse at equal or lower p99.'
+    else verdict = 'Mixed result. ' + verdict
+  } else if (mode === 'target' && winner === 'Pulse') {
+    verdict += ' At least one rival had lower p99.'
+  }
+  results.append(cell('p',verdict,'verdict'))
+  byId('rule').textContent = rules[mode]
+}
+fetch('results.json').then(response=>{
+  if (!response.ok) throw Error('No measurements')
+  return response.json()
+}).then(rows=>{
+  for(const input of [study,app,workload,clients]) input.onchange = () => chart(rows)
+  chart(rows)
+}).catch(()=>results.textContent='Open the full comparison below to see the measurements.')

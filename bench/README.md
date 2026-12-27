@@ -1,6 +1,6 @@
 # Loopback measurements
 
-See the [HTTP optimization study](optimization/README.md) for the comparison against the published wheel in PR #1. The measurements below are the earlier baseline.
+The [alpha 2 study](optimization/RESULTS.md) compares the optimized server with the published alpha 1 wheel, Uvicorn, Granian and Hypercorn. See [the procedure](optimization/README.md) for measured revisions and limitations. The rest of this page describes the earlier baseline.
 
 [All results and losses](results/README.md) · [Machine, commands, dependency versions and source hashes](results/environment.json) · [All points](results/points.jsonl)
 
@@ -20,7 +20,7 @@ gcc -Wall -O2 -shared -fPIC $(python3-config --includes) bridge.c .work/libpulse
 python -m bench.run --out .work/replay
 ```
 
-Use the release’s `python bench/report.py .work/replay` to check the gzip files and regenerate the table. Run in a scratch checkout because the report also updates the site chart if a site directory exists. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation.
+Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.verify_optimization`.
 
 ## Experimental design
 

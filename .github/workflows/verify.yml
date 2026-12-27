@@ -36,7 +36,7 @@ jobs:
           python -m bench.report
           python -m bench.match_report
           python -m bench.verify_optimization
-          git diff --exit-code -- bench/results/README.md bench/matched/README.md site/results.json bench/optimization/RESULTS.md bench/optimization/points.csv bench/optimization/sweep.svg
+          git diff --exit-code -- README.md bench/results/README.md bench/matched/README.md site/results.json bench/optimization/RESULTS.md bench/optimization/points.csv bench/optimization/sweep.svg
       - name: Package
         run: |
           python -m pip install build twine setuptools auditwheel patchelf -r bench/requirements.txt
