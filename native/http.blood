@@ -21,6 +21,20 @@ priv fn fail_input(s: u64, status: i64) needs { Py } {
     let _ = invalid(c"invalid request")
 }
 
+// The parser already gives us bytes. Classify a normalized name with one
+// borrowed span instead of repeated Python comparisons for unrelated fields.
+priv fn input_key(k: [u8]) -> i64 {
+    match k.len() {
+        4 => { if std.bytes.cmp(k, b"host") is .Equal { return 1 } },
+        6 => { if std.bytes.cmp(k, b"expect") is .Equal { return 2 } },
+        7 => { if std.bytes.cmp(k, b"upgrade") is .Equal { return 3 } },
+        14 => { if std.bytes.cmp(k, b"content-length") is .Equal { return 4 } },
+        17 => { if std.bytes.cmp(k, b"transfer-encoding") is .Equal { return 5 } },
+        _ => {}
+    }
+    0
+}
+
 priv fn header(s: u64, name: u64, value: u64) needs { Py } {
     let x = get(s, c"parsing")
     let fields = get(x, c"headers")
@@ -33,14 +47,15 @@ priv fn header(s: u64, name: u64, value: u64) needs { Py } {
     // Trailers don't mutate the header list already visible to the application.
     if flag(x, c"parsed") { return }
     let key = run(name, c"lower")
-    if eq(key, Py.bytes(c"host")) {
+    let tag = Py.visit(key, input_key)
+    if tag == 1 {
         if flag(x, c"host") || Py.size(value) == 0 {
             fail_input(s, 400)
             return
         }
         set(x, c"host", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"content-length")) {
+    if tag == 4 {
         let n = Py.visit(run(value, c"strip"), decimal)
         if n < 0 || n > Py.integer(get(get(s, c"worker"), c"max_body")) {
             fail_input(s, 413)
@@ -48,17 +63,17 @@ priv fn header(s: u64, name: u64, value: u64) needs { Py } {
         }
         set(x, c"length", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"transfer-encoding")) {
+    if tag == 5 {
         if !eq(run(run(value, c"strip"), c"lower"), Py.bytes(c"chunked")) {
             fail_input(s, 400)
             return
         }
         set(x, c"transfer", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"expect")) && eq(run(value, c"lower"), Py.bytes(c"100-continue")) {
+    if tag == 2 && eq(run(value, c"lower"), Py.bytes(c"100-continue")) {
         set(x, c"expect", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"upgrade")) && eq(run(value, c"lower"), Py.bytes(c"websocket")) {
+    if tag == 3 && eq(run(value, c"lower"), Py.bytes(c"websocket")) {
         set(x, c"upgrade", Py.yes(1))
     }
     append(fields, Py.pair(key, value))
