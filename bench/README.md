@@ -1,5 +1,7 @@
 # Loopback measurements
 
+See the [HTTP optimization study](optimization/README.md) for the comparison against the published wheel in PR #1. The measurements below are the earlier baseline.
+
 [All results and losses](results/README.md) · [Machine, commands, dependency versions and source hashes](results/environment.json) · [All points](results/points.jsonl)
 
 The measured source is commit `4ffdb1c199d5d0d15af12b833c364159ef00453b`. The release later changed shutdown, idle handling, version validation and bridge error checks. It builds for a generic CPU. Do not attribute these exact measurements to a different binary.

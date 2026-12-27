@@ -24,6 +24,10 @@ sh scripts/clean.sh dist/*.tar.gz
 
 Run builds from a clean tree so the globs select one artifact each. The soak test uses FastAPI mixed traffic with exact response validation, memory and open descriptor checks. The weekly workflow runs 30 minutes. For a release candidate, also exercise slow readers, startup failure, disconnects, shutdown during a request and worker loss on the intended deployment kernel.
 
+## Performance checks
+
+Use [the optimization study](bench/optimization/README.md) to repeat the control, sweep and latency-targeted trials. Keep profiles separate from timing runs. Verify the committed reports with `python -m bench.verify_optimization`. If changing the HTTP input or output path, also run the framing suite with fragmented, pipelined and malformed traffic. Test the installed wheel outside the source directory before attributing any measurement to that wheel.
+
 ## Release procedure
 
 1. Review changes to the Blood ABI and runtime notices, the ASGI sub-specs, h11 and wsproto release notes and advisories. Update compiler checksum, build guard, CI and licenses together. Avoid broadening dependency ranges without a parser regression run.
