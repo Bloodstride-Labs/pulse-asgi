@@ -26,6 +26,8 @@ Run builds from a clean tree so the globs select one artifact each. The soak tes
 
 ## Performance checks
 
+See [the scheduling study](bench/scheduling/README.md) for the alpha 3 methods. Run `python -m bench.latency_report` to validate raw response records and regenerate the scheduling tables, chart, README comparison and website data. Keep results from the two hosted runners and the local host separate.
+
 Use [the optimization study](bench/optimization/README.md) to repeat the control, sweep and latency-targeted trials. Keep profiles separate from timing runs. Verify the committed reports with `python -m bench.verify_optimization`. If changing the HTTP input or output path, also run the framing suite with fragmented, pipelined and malformed traffic. Test the installed wheel outside the source directory before attributing any measurement to that wheel.
 
 ## Release procedure

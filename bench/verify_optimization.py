@@ -133,8 +133,6 @@ def report():
               "The band is an approximation. The final column also requires Pulse to have no higher measured "
               "p99 and higher throughput than each of Uvicorn and Granian.", ""]
     near, resources, sweep = [], [], []
-    chart = []
-    summary = []
     hit = wins = strict = 0
     faster = {k:0 for k in SERVERS[1:]}
     for app in APPS:
@@ -159,20 +157,6 @@ def report():
             control = best(trials["control"],app,case,"pulse")
             bests = [best(trials["sweep"],app,case,k) for k in SERVERS]
             delta = f"{bests[0]['rps']/control['rps']-1:+.1%}" if control and bests[0] else "—"
-            def compact(r):
-                if not r:
-                    return None
-                return [round(r["rps"]), r["p99_ms"], r["concurrency"], r["errors"]]
-
-            chart.append(dict(app=app, case=case, control=compact(control),
-                              ceiling=list(map(compact,bests)), target=list(map(compact,closest)),
-                              loads={n: [compact(next(r for r in candidates(trials["sweep"],app,case,k)
-                                                        if r["concurrency"] == n)) for k in SERVERS]
-                                     for n in (1,4,16,32,64)}))
-            peak = max(r["rps"] for r in bests if r)
-            rates = [f"{r['rps']:,.0f}" if r else "—" for r in bests]
-            rates = [f"**{v}**" if r and r["rps"]==peak else v for v,r in zip(rates,bests)]
-            summary.append([label(app,case),f"{control['rps']:,.0f}" if control else "—",*rates])
             sweep.append([label(app,case),observation(control),*[observation(r) for r in bests],delta])
     table(lines,["Workload","Pulse","Uvicorn","Granian","Hypercorn","Both at ≤ p99"],near)
     lines += [f"All four servers qualified in **{hit}/10** rows. Pulse had higher throughput than both "
@@ -225,20 +209,6 @@ def report():
               "Attribution changes with the event loop and parser. These figures are diagnostic only.", ""]
     table(lines,["Workload","Released wheel","Pilot","Candidate wheel"],profile_rows())
     (ROOT/"RESULTS.md").write_text("\n".join(lines), encoding="utf8",newline="\n")
-    project = ROOT.parents[1]
-    site = project/"site"
-    if site.is_dir():
-        (site/"results.json").write_text(json.dumps(chart, separators=(",", ":"))+"\n",
-                                         encoding="utf8",newline="\n")
-        readme = project/"README.md"
-        text = readme.read_text(encoding="utf8")
-        prefix, start, rest = text.partition("<!-- sweep:start -->")
-        _, end, suffix = rest.partition("<!-- sweep:end -->")
-        require(start and end,"missing README table markers")
-        markdown = []
-        table(markdown,["Workload","Pulse a1","Pulse a2 code","Uvicorn","Granian","Hypercorn"],summary)
-        readme.write_text(prefix+start+"\n\n"+"\n".join(markdown)+"\n"+end+suffix,
-                          encoding="utf8",newline="\n")
     print("\n".join(lines[:30]))
 
 

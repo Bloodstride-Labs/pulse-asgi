@@ -1,6 +1,6 @@
 # Loopback measurements
 
-[Delayed I/O and FastAPI mixed traffic](scheduling/RESULTS.md) compares the scheduling candidate in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) with the released alpha 2 wheel and the three external servers. See [the study design](scheduling/README.md) for separate machine results, repeated rounds and the strict comparison rule.
+[Delayed I/O and FastAPI mixed traffic](scheduling/RESULTS.md) compares the alpha 3 implementation in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) with the released alpha 2 wheel and the three external servers. See [the study design](scheduling/README.md) for separate machine results, repeated rounds and the strict comparison rule.
 
 The [alpha 2 study](optimization/RESULTS.md) compares the optimized server with the published alpha 1 wheel, Uvicorn, Granian and Hypercorn. See [the procedure](optimization/README.md) for measured revisions and limitations. The rest of this page describes the earlier baseline.
 
@@ -22,7 +22,7 @@ gcc -Wall -O2 -shared -fPIC $(python3-config --includes) bridge.c .work/libpulse
 python -m bench.run --out .work/replay
 ```
 
-Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.verify_optimization`.
+Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.latency_report`.
 
 ## Experimental design
 

@@ -36,7 +36,11 @@ Point DNS at the proxy and configure the required ports and certificate storage.
 
 Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
 
-## HTTP behavior in 0.1.0a2
+## Scheduling in 0.1.0a3
+
+Eligible HTTP applications start immediately in a separate task. Code before the first suspension can delay other work on the same worker. Keep synchronous blocking calls out of the event loop. Pulse respects custom task factories and processes pipelined requests in order. Reused connections recheck idle and request deadlines on wakeup so an older timeout cannot cancel the next request.
+
+## HTTP behavior since 0.1.0a2
 
 Alpha 2 uses uvloop workers and httptools request parsing. An application’s response start is validated and held until its first body event. A failure before that first write can produce a 500 response. If bytes are already on the wire, the worker closes the connection on failure. The server ignores application-supplied Transfer-Encoding, verifies declared content lengths and frames HTTP/1.1 streaming bodies itself. HTTP/1.0 connections close after the response.
 

@@ -8,18 +8,14 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
-## Scheduling candidate
+## Install 0.1.0a3
 
-The development build in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) changes how workers start application tasks and recheck deadlines. The [scheduling study](bench/scheduling/RESULTS.md) covers both delayed routes and FastAPI mixed traffic, including repeated rounds, misses and regressions. Use the [source build instructions](MAINTAINING.md) to test this branch. The downloads below remain the published alpha 2 release.
+[Alpha 3](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a3) includes [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5). Workers start eligible HTTP tasks immediately, reuse idle and request timers, and isolate each request’s context and scope. See the [performance results](#performance) and [upgrade notes](CHANGELOG.md).
 
-## Install 0.1.0a2
-
-[Alpha 2](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a2) includes [PR #1](https://github.com/Bloodstride-Labs/pulse-asgi/pull/1). Blood now frames responses, combines headers with the first small body chunk and allocates receive queues only when needed. Workers use httptools and uvloop. See the [benchmark comparison](#performance) and [upgrade notes](CHANGELOG.md).
-
-Use a virtual environment on Linux x86-64 with glibc 2.34 or newer. The example uses CPython 3.12. The release also includes [3.13](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a2/pulse_asgi-0.1.0a2-cp313-cp313-manylinux_2_34_x86_64.whl) and [3.14](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a2/pulse_asgi-0.1.0a2-cp314-cp314-manylinux_2_34_x86_64.whl) wheels, a Python source distribution and [SHA256SUMS](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a2/SHA256SUMS).
+Use a virtual environment on Linux x86-64 with glibc 2.34 or newer. The example uses CPython 3.12. The release also includes [3.13](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a3/pulse_asgi-0.1.0a3-cp313-cp313-manylinux_2_34_x86_64.whl) and [3.14](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a3/pulse_asgi-0.1.0a3-cp314-cp314-manylinux_2_34_x86_64.whl) wheels, a Python source distribution and [SHA256SUMS](https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a3/SHA256SUMS).
 
 ```sh
-python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a2/pulse_asgi-0.1.0a2-cp312-cp312-manylinux_2_34_x86_64.whl
+python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a3/pulse_asgi-0.1.0a3-cp312-cp312-manylinux_2_34_x86_64.whl
 pulse-asgi main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -56,32 +52,39 @@ Start with `pulse-asgi main:app --workers 2 --limit 128` behind a TLS reverse pr
 
 ## Performance
 
-**Pulse improved over alpha 1 on all ten workloads under a 30 ms p99 ceiling.** It led the four servers in six. Uvicorn led delayed I/O on both frameworks and FastAPI mixed traffic. Granian led FastAPI JSON.
+**Delayed I/O improved more consistently than FastAPI mixed traffic.** The three-round study compared Pulse with Uvicorn, Granian in ASGI mode, Hypercorn and the published alpha 2 wheel. One worker ran on one logical CPU, with keep-alive enabled, access logs off and the same application code on every server. A strict win requires higher throughput at equal or lower observed p99 than **both Uvicorn and Granian**, with no response errors.
 
-The table shows the highest observed valid responses per second with zero errors and p99 at or below 30 ms. **Bold** marks the highest rate per row. Each server could qualify at a different concurrency and actual latency.
+### Three rotated rounds
 
-<!-- sweep:start -->
+Each entry shows **valid responses/s @ p99 in milliseconds**. The rate and latency are separate medians. The last column counts individual rounds that met the strict rule.
 
-| Workload | Pulse a1 | Pulse a2 code | Uvicorn | Granian | Hypercorn |
-|---|---:|---:|---:|---:|---:|
-| Starlette / JSON | 2,395 | **6,581** | 6,071 | 6,512 | 2,106 |
-| Starlette / Upload | 1,879 | **4,223** | 3,602 | 4,104 | 1,657 |
-| Starlette / Stream | 1,198 | **3,501** | 1,968 | 1,842 | 873 |
-| Starlette / Delayed I/O | 1,753 | 2,730 | **3,924** | 1,217 | 840 |
-| Starlette / Mixed | 684 | **5,233** | 3,137 | 3,265 | 541 |
-| FastAPI / JSON | 1,608 | 5,725 | 4,896 | **6,350** | 1,400 |
-| FastAPI / Upload | 1,179 | **3,793** | 2,225 | 1,993 | 591 |
-| FastAPI / Stream | 840 | **2,857** | 1,441 | 1,046 | 444 |
-| FastAPI / Delayed I/O | 292 | 1,359 | **5,242** | 1,152 | 272 |
-| FastAPI / Mixed | 596 | 2,288 | **3,599** | 2,496 | 432 |
+<!-- scheduling:start -->
 
-<!-- sweep:end -->
+| Route | Clients | Alpha 3 | Uvicorn | Granian | Hypercorn | Alpha 2 | vs both | Wins |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Starlette / Delayed I/O | 16 | 1,479 @ 13.007 | 1,475 @ 12.572 | 1,481 @ 13.133 | 1,243 @ 14.828 | 1,490 @ 12.489 | Split | 0/3 |
+| Starlette / Delayed I/O | 32 | 2,915 @ 13.405 | 2,971 @ 13.847 | 2,942 @ 14.005 | 2,002 @ 17.668 | 2,997 @ 12.817 | Split | 1/3 |
+| Starlette / Delayed I/O | 64 | 5,880 @ 15.348 | 5,875 @ 17.311 | 5,747 @ 17.473 | 3,226 @ 27.934 | 5,905 @ 15.709 | Ahead | 2/3 |
+| FastAPI / Delayed I/O | 16 | 1,488 @ 12.458 | 1,476 @ 12.571 | 1,476 @ 12.676 | 1,237 @ 16.908 | 1,453 @ 13.000 | Ahead | 1/3 |
+| FastAPI / Delayed I/O | 32 | 2,948 @ 13.948 | 2,909 @ 15.333 | 2,897 @ 16.063 | 2,485 @ 18.598 | 2,890 @ 13.878 | Ahead | 3/3 |
+| FastAPI / Delayed I/O | 64 | 5,731 @ 20.144 | 5,697 @ 21.469 | 5,653 @ 21.410 | 3,909 @ 28.591 | 5,644 @ 19.495 | Ahead | 0/3 |
+| FastAPI / Mixed | 16 | 3,663 @ 12.067 | 3,917 @ 12.153 | 5,225 @ 11.182 | 2,298 @ 15.323 | 3,513 @ 12.016 | Split | 0/3 |
+| FastAPI / Mixed | 32 | 5,403 @ 14.228 | 4,865 @ 16.090 | 7,318 @ 15.447 | 2,890 @ 24.824 | 5,094 @ 14.287 | Split | 0/3 |
+| FastAPI / Mixed | 64 | 6,552 @ 25.896 | 7,278 @ 27.037 | 7,684 @ 22.998 | 3,347 @ 41.208 | 7,444 @ 24.664 | Split | 1/3 |
 
-**Near 20 ms p99**, all four servers landed within 18–22 ms on eight workloads. Pulse led throughput on FastAPI JSON and uploads. It lost the other six, and neither lead also matched or improved both rivals’ p99. Starlette upload and streaming missed the band. At identical client counts across the fixed sweep, Pulse delivered higher throughput at equal or lower p99 than both Uvicorn and Granian in **22 of 50** cases. Both competitors beat Pulse on both metrics in six.
+<!-- scheduling:end -->
 
-The [measured candidate](https://github.com/Bloodstride-Labs/pulse-asgi/commit/f67ed3564c64eca0bc88e2575d382ac8bd0e38b6) used the same server code as alpha 2, with development version metadata. The control was a fresh run of the published alpha 1 wheel. These short loopback tests on a shared WSL2 host used one worker on one logical CPU, keep-alive, warning-level logging and identical apps. The 200-point sweep and 231-point targeted study verified 1,513,724 responses with zero errors. The results do not establish a general latency advantage or production capacity.
+Alpha 3 met the rule in **4 of 9 median comparisons** and **8 of 27 individual rounds**. FastAPI delayed I/O at 32 clients won in all three rounds. At 64 clients, it led on the two medians but never met both conditions together in a single round.
 
-[Actual p99, CPU, RSS, startup and losses](bench/optimization/RESULTS.md) · [All 499 points including the control and pilot](bench/optimization/points.csv) · [Profiles and reproduction steps](bench/optimization/README.md) · [Earlier studies](bench/README.md)
+**FastAPI mixed traffic lost to Granian on throughput at all three loads.** At 64 clients, Pulse also lost 12.0% throughput against alpha 2 and added 1.23 ms p99. On a different runner, a five-round follow-up found that the same Pulse implementation beat both rivals at 32 and 64 clients and missed at 16. The experimental chunk formatter in that study lost 30.1% throughput and added 5.22 ms p99 at 64 clients versus the retained implementation. It was removed before release.
+
+### Separate local measurements
+
+On the shared WSL2 host, Pulse met the strict rule in **39 of 50** same-client comparisons. Both rivals beat it on both metrics in one. When concurrency was adjusted to target 20 ms p99, all ten workloads qualified within 18–22 ms. Only Starlette JSON met the strict rule. FastAPI mixed reached 3,030 responses/s at 21.802 ms, with higher throughput and higher latency than both rivals.
+
+The [measured development build](https://github.com/Bloodstride-Labs/pulse-asgi/commit/f4527ce00bb5a798489aabbddad478f3ebfb3a5a) used the same server sources as alpha 3. The six studies recorded 4,183,564 verified responses with zero errors across 687 points, including the pilot and rejected experiment. Short loopback tests on different machines do not establish a general lead or production capacity.
+
+[Full results, including losses and per-round data](bench/scheduling/RESULTS.md) · [CSV](bench/scheduling/points.csv) · [Profiles and methods](bench/scheduling/README.md) · [Earlier studies](bench/README.md)
 
 ## Development
 
