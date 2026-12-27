@@ -66,6 +66,10 @@ priv fn header(s: u64, name: u64, value: u64) needs { Py } {
 
 priv fn headers_complete(s: u64) needs { Py } {
     let x = get(s, c"parsing")
+    if x == Py.nil() {
+        fail_input(s, 400)
+        return
+    }
     let parser = get(s, c"http")
     let method = run(parser, c"get_method")
     let version = run(parser, c"get_http_version")
@@ -151,7 +155,9 @@ priv fn parsed(s: u64) needs { Py } {
     set(x, c"ended", Py.yes(1))
     if !flag(x, c"upgrade") { flush_body(x, true) }
     set(s, c"parsing", Py.nil())
-    set(s, c"head_bytes", Py.num(0))
+    // A read can end one upload and start a new request. Never charge
+    // payload bytes from that read against the next request's header limit.
+    set(s, c"head_bytes", Py.num(-1))
 }
 
 priv fn launch(s: u64) needs { Py } {
@@ -167,7 +173,7 @@ priv fn launch(s: u64) needs { Py } {
     let state = run(get(w, c"state"), c"copy")
     let upgrade = flag(x, c"upgrade")
     let spec = if upgrade { make_scope(c"websocket", state) } else { make_scope(c"http", state) }
-    let path = if Py.contains(raw, Py.bytes(c"%")) == 1 {
+    let path = if Py.contains(raw, Py.bytes(c"%")) == 1 || Py.truth(run(raw, c"isascii")) == 0 {
         one(symbol(c"urllib.parse", c"unquote"), raw)
     } else { run(raw, c"decode") }
     set(spec, c"path", path)
@@ -209,12 +215,23 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
     let w = get(s, c"worker")
     let current = get(s, c"parsing")
     if current != Py.nil() && flag(current, c"parsed") {
-        flush_body(current, false)
+        if get(current, c"piece") == Py.nil() {
+            let count = Py.integer(field(current, c"unframed", Py.num(0))) + Py.size(data)
+            if count > 16384 {
+                reject(s, 431)
+                return
+            }
+            set(current, c"unframed", Py.num(count))
+        } else {
+            set(current, c"unframed", Py.num(0))
+            flush_body(current, false)
+        }
         if flag(current, c"inbox") && Py.integer(run(get(current, c"inbox"), c"qsize")) >= 16 { pause(s) }
         timer(s, c"reader", 7, get(w, c"read_timeout"))
     } else {
         if current != Py.nil() || !flag(s, c"exchange") {
-            let size = Py.integer(field(s, c"head_bytes", Py.num(0))) + Py.size(data)
+            let prior = Py.integer(field(s, c"head_bytes", Py.num(0)))
+            let size = if prior < 0 && current != Py.nil() { Py.integer(get(current, c"size")) } else { prior + Py.size(data) }
             if size > 16384 {
                 reject(s, 431)
                 return
@@ -222,6 +239,7 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
             set(s, c"head_bytes", Py.num(size))
             if flag(s, c"idle") { timer(s, c"reader", 7, get(w, c"read_timeout")) }
         } else {
+            set(s, c"head_bytes", Py.num(0))
             timer(s, c"reader", 0, 0)
         }
     }

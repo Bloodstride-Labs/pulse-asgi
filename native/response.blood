@@ -31,7 +31,7 @@ priv fn decimal(bytes: [u8]) -> i64 {
 }
 
 priv fn append(parts: u64, v: u64) needs { Py } {
-    let _ = send_to(parts, c"append", v)
+    Py.append(parts, v)
 }
 
 priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
@@ -157,6 +157,6 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     }
     if !more {
         set(x, c"finished", Py.yes(1))
-        disconnect(x, 0)
+        if flag(x, c"inbox") { disconnect(x, 0) }
     }
 }

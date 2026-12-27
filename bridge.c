@@ -34,9 +34,20 @@ static Obj keep(Obj o) {
     return o;
 }
 #define GUARD if (PyErr_Occurred()) return Py_None
-Obj py_arg(Obj a, int64_t i) { GUARD; return keep(PySequence_GetItem(a,i)); }
+Obj py_arg(Obj a, int64_t i) {
+    GUARD;
+    // Tuples are immutable and their owner is rooted for the entire callback.
+    if (PyTuple_CheckExact(a) && i >= 0 && i < PyTuple_GET_SIZE(a)) return PyTuple_GET_ITEM(a,i);
+    return keep(PySequence_GetItem(a,i));
+}
 Obj py_num(int64_t i) { GUARD; return keep(PyLong_FromLongLong(i)); }
-Obj py_step(int64_t i, Obj v) { GUARD; return keep(Py_BuildValue("(LO)", (long long)i, v)); }
+Obj py_step(int64_t i, Obj v) {
+    GUARD;
+    if (i == 0 && v == Py_None) return Py_None;
+    Obj step = py_num(i);
+    GUARD;
+    return keep(PyTuple_Pack(2,step,v));
+}
 Obj py_call(Obj f, Obj a, Obj b, Obj c, Obj d) {
     GUARD;
     Obj args[] = {a,b,c,d};
@@ -66,9 +77,10 @@ Obj py_mod(const char *s) {
     GUARD;
     Obj name = literal(s,0);
     GUARD;
-    Obj m = PyImport_GetModule(name);
-    if (!m && !PyErr_Occurred()) m = PyImport_ImportModule(s);
-    return keep(m);
+    Obj m = PyDict_GetItemWithError(PyImport_GetModuleDict(),name);
+    if (m) return keep(Py_NewRef(m));
+    GUARD;
+    return keep(PyImport_ImportModule(s));
 }
 Obj py_format(Obj fmt, Obj value) { GUARD; return keep(PyNumber_Remainder(fmt,value)); }
 // Pass a read-only byte span to Blood only for the duration of the call.
@@ -89,6 +101,9 @@ Obj py_str(const char *s) { GUARD; return literal(s,0); }
 Obj py_bytes(const char *s) { GUARD; return literal(s,1); }
 Obj py_dict(void) { GUARD; return keep(PyDict_New()); }
 Obj py_list(void) { GUARD; return keep(PyList_New(0)); }
+void py_append(Obj a, Obj item) {
+    if (!PyErr_Occurred()) PyList_Append(a,item);
+}
 Obj py_pair(Obj a, Obj b) { GUARD; return keep(PyTuple_Pack(2,a,b)); }
 Obj py_get(Obj d, const char *s) {
     GUARD;
@@ -135,7 +150,11 @@ static Obj dispatch(Obj self, Obj args) {
     if (PyTuple_GET_SIZE(args)<1) return PyErr_Format(PyExc_TypeError,"missing operation");
     long op = PyLong_AsLong(PyTuple_GET_ITEM(args,0));
     if (PyErr_Occurred()) return NULL;
-    Frame local = {.cache=PyModule_GetState(self), .refs=local.small, .cap=128}, *outer = frame;
+    Frame local, *outer = frame;
+    local.cache = PyModule_GetState(self);
+    local.refs = local.small;
+    local.len = 0;
+    local.cap = sizeof(local.small)/sizeof(*local.small);
     frame = &local;
     Obj ret = (Obj)(uintptr_t)pulse_dispatch(op,(uintptr_t)args);
     int trap = blood_last_trap_code();

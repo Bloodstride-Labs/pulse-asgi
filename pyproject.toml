@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pulse-asgi"
-version = "0.1.0a1"
+version = "0.1.0a2.dev0"
 description = "Blood HTTP/1.1 and WebSocket server for Python ASGI applications"
 readme = "README.md"
 authors = [{name = "Harshit Gupta"}]

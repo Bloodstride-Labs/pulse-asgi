@@ -10,7 +10,10 @@ logger = logging.getLogger("pulse")
 async def _drive(op, state, value=None):
     pc, error = 0, None
     while True:
-        pc, result = dispatch(op, state, pc, value, error)
+        step = dispatch(op, state, pc, value, error)
+        if step is None:
+            return
+        pc, result = step
         if not pc:
             return result
         try:

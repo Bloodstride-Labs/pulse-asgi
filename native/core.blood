@@ -13,6 +13,7 @@ extern service Py {
     fn bytes(s: std.ffi.CStr) -> u64 = "py_bytes"
     fn dict() -> u64 = "py_dict"
     fn list() -> u64 = "py_list"
+    fn append(a: u64, item: u64) = "py_append"
     fn pair(a: u64, b: u64) -> u64 = "py_pair"
     fn get(d: u64, k: std.ffi.CStr) -> u64 = "py_get"
     fn set(d: u64, k: std.ffi.CStr, v: u64) = "py_set"
