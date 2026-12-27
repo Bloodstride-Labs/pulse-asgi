@@ -30,7 +30,7 @@ Use [the optimization study](bench/optimization/README.md) to repeat the control
 
 ## Release procedure
 
-1. Review changes to the Blood ABI and runtime notices, the ASGI sub-specs, h11 and wsproto release notes and advisories. Update compiler checksum, build guard, CI and licenses together. Avoid broadening dependency ranges without a parser regression run.
+1. Review changes to the Blood ABI and runtime notices, the ASGI sub-specs and the httptools, uvloop, h11 and wsproto release notes and advisories. Update compiler checksum, build guard, CI and licenses together. Avoid broadening dependency ranges without a parser regression run.
 2. Increment the PEP 440 version in pyproject.toml. Update installation links, site version, platform notes and changelog. Keep old artifact URLs immutable. Review the raw benchmark data and commands whenever performance claims change.
 3. Wait for all supported interpreter jobs. Download the wheel artifacts, inspect the platform tags and dependencies and verify the checksums. Publish an annotated version tag and GitHub release with one source archive, repaired wheels, SHA256SUMS and explicit limitations. Mark alpha releases as prereleases.
 4. Deploy only the contents of `site/` through the Vercel browser. Check the mobile layout, motion toggle, chart selectors, release download and source links. Keep the service behind your own ASGI-capable process manager. The website is static.

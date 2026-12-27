@@ -36,9 +36,9 @@ Point DNS at the proxy and configure the required ports and certificate storage.
 
 Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
 
-## HTTP behavior in the optimization branch
+## HTTP behavior in 0.1.0a2
 
-This branch uses uvloop workers and httptools request parsing. An application’s response start is validated and held until its first body event. A failure before that first write can produce a 500 response. If bytes are already on the wire, the worker closes the connection on failure. The server ignores application-supplied Transfer-Encoding, verifies declared content lengths and frames HTTP/1.1 streaming bodies itself. HTTP/1.0 connections close after the response.
+Alpha 2 uses uvloop workers and httptools request parsing. An application’s response start is validated and held until its first body event. A failure before that first write can produce a 500 response. If bytes are already on the wire, the worker closes the connection on failure. The server ignores application-supplied Transfer-Encoding, verifies declared content lengths and frames HTTP/1.1 streaming bodies itself. HTTP/1.0 connections close after the response.
 
 Requests sharing a connection run in order. Input pauses when pipelined requests are queued. If a single parser feed would queue more than 16 additional requests, Pulse rejects the overflow and closes the connection. The body limit is per request. Set an independent total memory budget for the worker. The receive path holds the first chunk directly and allocates an asyncio queue when it needs to wait or buffer additional events.
 
