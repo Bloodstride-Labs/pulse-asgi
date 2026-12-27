@@ -37,6 +37,8 @@ jobs:
           python -m bench.match_report
           python -m bench.verify_optimization
           python -m bench.latency_report
+          python -m bench.mixed64_report
+          git diff --exit-code -- bench/mixed64/RESULTS.md bench/mixed64/points.csv bench/mixed64/rounds.svg
           git diff --exit-code -- bench/scheduling/RESULTS.md bench/scheduling/points.csv bench/scheduling/focus.svg
           git diff --exit-code -- README.md bench/results/README.md bench/matched/README.md site/results.json bench/optimization/RESULTS.md bench/optimization/points.csv bench/optimization/sweep.svg
       - name: Package

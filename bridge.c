@@ -105,13 +105,25 @@ void py_append(Obj a, Obj item) {
     if (!PyErr_Occurred()) PyList_Append(a,item);
 }
 Obj py_pair(Obj a, Obj b) { GUARD; return keep(PyTuple_Pack(2,a,b)); }
-Obj py_get(Obj d, const char *s) {
+Obj py_triple(Obj a, Obj b, Obj c) { GUARD; return keep(PyTuple_Pack(3,a,b,c)); }
+static Obj lookup(Obj d, const char *s) {
     GUARD;
     if (!PyDict_Check(d)) { PyErr_SetString(PyExc_TypeError,"expected dict"); return Py_None; }
     Obj key = literal(s,0);
     GUARD;
     Obj v = PyDict_GetItemWithError(d,key);
-    return v ? keep(Py_NewRef(v)) : Py_None;
+    return v ? v : Py_None;
+}
+Obj py_get(Obj d, const char *s) {
+    Obj v = lookup(d,s);
+    return v == Py_None ? v : keep(Py_NewRef(v));
+}
+int py_flag(Obj d, const char *s) {
+    Obj v = lookup(d,s);
+    if (v == Py_None || v == Py_False) return 0;
+    if (v == Py_True) return 1;
+    // Truth testing arbitrary objects can run reentrant Python.
+    return PyObject_IsTrue(keep(Py_NewRef(v))) > 0;
 }
 void py_set(Obj d, const char *s, Obj v) {
     if (PyErr_Occurred()) return;

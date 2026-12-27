@@ -18,6 +18,8 @@ extern service Py {
     fn list() -> u64 = "py_list"
     fn append(a: u64, item: u64) = "py_append"
     fn pair(a: u64, b: u64) -> u64 = "py_pair"
+    fn triple(a: u64, b: u64, c: u64) -> u64 = "py_triple"
+    fn flag(d: u64, k: std.ffi.CStr) -> i32 = "py_flag"
     fn get(d: u64, k: std.ffi.CStr) -> u64 = "py_get"
     fn set(d: u64, k: std.ffi.CStr, v: u64) = "py_set"
     fn attr(o: u64, k: std.ffi.CStr) -> u64 = "py_attr"
@@ -44,7 +46,7 @@ priv fn http(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"h11", k) }
 priv fn ws(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"wsproto.events", k) }
 priv fn get(d: u64, k: std.ffi.CStr) -> u64 needs { Py } { Py.get(d, k) }
 priv fn set(d: u64, k: std.ffi.CStr, v: u64) needs { Py } { Py.set(d, k, v) }
-priv fn flag(d: u64, k: std.ffi.CStr) -> bool needs { Py } { Py.truth(get(d, k)) == 1 }
+priv fn flag(d: u64, k: std.ffi.CStr) -> bool needs { Py } { Py.flag(d, k) == 1 }
 priv fn eq(a: u64, b: u64) -> bool needs { Py } { Py.equal(a, b) == 1 }
 priv fn kind(o: u64, cls: u64) -> bool needs { Py } { Py.instance(o, cls) == 1 }
 priv fn call(f: u64) -> u64 needs { Py } { Py.call(f, 0, 0, 0, 0) }
