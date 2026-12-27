@@ -41,6 +41,7 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
 
 priv fn close(s: u64) needs { Py } {
     if !flag(s, c"closed") {
+        drain_output(s)
         set(s, c"closed", Py.yes(1))
         timer(s, c"reader", 0, 0)
         timer(s, c"deadline", 0, 0)
@@ -74,6 +75,7 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let w = get(s, c"worker")
     set(s, c"transport", transport)
     set(s, c"write", Py.attr(transport, c"write"))
+    set(s, c"queued", Py.num(0))
     set(s, c"on_done", callback(12, s))
     set(s, c"exchange", Py.dict())
     let active = get(w, c"active")
@@ -120,6 +122,8 @@ priv fn lost(s: u64) needs { Py } {
     // The parser owns callbacks bound to s. Release it at transport teardown.
     set(s, c"http", Py.nil())
     set(s, c"on_done", Py.nil())
+    timer(s, c"flush", 0, 0)
+    set(s, c"output", Py.nil())
     set(s, c"write", Py.nil())
     set(s, c"pipeline", Py.nil())
     set(s, c"parsing", Py.nil())

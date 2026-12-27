@@ -100,6 +100,7 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
     } else {
         if length < 0 && !flag(x, c"legacy") {
             set(x, c"chunked", Py.yes(1))
+            if !flag(get(s, c"worker"), c"unbuffered") { set(x, c"buffer_output", Py.yes(1)) }
             append(parts, Py.bytes(c"transfer-encoding: chunked\r\n"))
         }
     }
@@ -119,8 +120,7 @@ priv fn end_stream(w: u64, x: u64) needs { Py } {
     set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) - 1))
 }
 
-// Reuse only the most recent size line within this exchange. Never
-// retain payload data or defer a write past the application's send.
+// Reuse only the most recent size line within this exchange.
 priv fn size_line(x: u64, n: i64) -> u64 needs { Py } {
     let cached = get(x, c"chunk_size")
     if cached != Py.nil() && Py.integer(cached) == n { return get(x, c"chunk_line") }
@@ -167,6 +167,22 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     let prefix = get(x, c"prefix")
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
+        if more && prefix == Py.nil() && size > 0 && size <= 4096 &&
+           flag(x, c"buffer_output") && !flag(s, c"blocked") && Py.immutable_bytes(body) == 1 {
+            enqueue_chunk(s, size_line(x, size), body, size)
+            return
+        }
+        if flag(s, c"output") {
+            if !more && size == 0 {
+                append(get(s, c"output"), Py.bytes(c"0\r\n\r\n"))
+                drain_output(s)
+                set(x, c"finished", Py.yes(1))
+                end_stream(get(s, c"worker"), x)
+                if flag(x, c"inbox") { disconnect(x, 0) }
+                return
+            }
+            drain_output(s)
+        }
         if size > 0 {
             let line = size_line(x, size)
             let head = if prefix == Py.nil() { line } else { Py.add(prefix, line) }

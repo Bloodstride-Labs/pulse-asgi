@@ -1,0 +1,31 @@
+namespace pulse
+
+// Bounded per-connection send buffer for framed HTTP data. Every enqueued
+// frame has its own immutable storage and an independent scheduled flush.
+// The first body goes straight to the transport. Never postpone the timer
+// on further sends. No HTTP bytes can cross a response boundary.
+priv fn drain_output(s: u64) needs { Py } {
+    let parts = get(s, c"output")
+    if parts == Py.nil() { return }
+    timer(s, c"flush", 0, 0)
+    set(s, c"output", Py.nil())
+    set(s, c"queued", Py.num(0))
+    write(s, send_to(Py.bytes(c""), c"join", parts))
+}
+
+priv fn enqueue_chunk(s: u64, line: u64, body: u64, size: i64) needs { Py } {
+    let parts = get(s, c"output")
+    if parts == Py.nil() {
+        parts = Py.list()
+        set(s, c"output", parts)
+        timer(s, c"flush", 15, get(get(s, c"worker"), c"flush_interval"))
+    }
+    let queued = Py.integer(get(s, c"queued")) + Py.size(line) + size + 2
+    append(parts, line)
+    append(parts, body)
+    append(parts, Py.bytes(c"\r\n"))
+    set(s, c"queued", Py.num(queued))
+    // 12 KiB plus at most one 4 KiB frame and its framing. Also
+    // bound the number of references for very small chunks.
+    if queued >= 12288 || Py.size(parts) >= 96 { drain_output(s) }
+}

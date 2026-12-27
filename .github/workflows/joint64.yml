@@ -1,4 +1,4 @@
-name: Alpha 3 and ASGI comparison
+name: Buffered and direct ASGI comparison
 on:
   workflow_dispatch:
   push:

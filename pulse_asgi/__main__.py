@@ -37,6 +37,7 @@ def main():
         p.add_argument("--" + key, type=seconds, default=default)
     p.add_argument("--no-lifespan", action="store_false", dest="lifespan")
     p.add_argument("--access-log", action="store_true")
+    p.add_argument("--unbuffered", action="store_true", help="write each HTTP chunk directly to the transport")
     p.add_argument("--log-level", choices=["info", "warning", "error"], default="info")
     p.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     args = p.parse_args()

@@ -101,6 +101,7 @@ Obj py_str(const char *s) { GUARD; return literal(s,0); }
 Obj py_bytes(const char *s) { GUARD; return literal(s,1); }
 Obj py_dict(void) { GUARD; return keep(PyDict_New()); }
 Obj py_list(void) { GUARD; return keep(PyList_New(0)); }
+int py_immutable_bytes(Obj v) { return PyBytes_CheckExact(v); }
 Obj py_method(Obj, const char *, Obj);
 void py_append(Obj a, Obj item) {
     if (!PyErr_Occurred()) PyList_Append(a,item);
