@@ -77,12 +77,22 @@ new ResizeObserver(()=>{
   draw()
 }).observe(canvas)
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;reset()}).observe(canvas)
-document.querySelectorAll('[data-copy],[data-install]').forEach(btn=>btn.onclick=async()=>{
-  try{
-    await navigator.clipboard.writeText(btn.dataset.copy||document.querySelector('#install').textContent)
-    btn.textContent='Copied'
-  }catch{btn.textContent='Select text'}
-  setTimeout(()=>btn.textContent='Copy',1800)
+document.querySelectorAll('[data-copy],[data-install]').forEach(btn=>{
+  const purpose=btn.hasAttribute('data-install') ? 'wheel install command' : 'launch command';
+  btn.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(btn.dataset.copy||document.querySelector('#install').textContent)
+      btn.textContent='Copied'
+      btn.setAttribute('aria-label','Copied '+purpose)
+    }catch{
+      btn.textContent='Select text'
+      btn.setAttribute('aria-label','Select text for '+purpose)
+    }
+    setTimeout(()=>{
+      btn.textContent='Copy'
+      btn.setAttribute('aria-label','Copy '+purpose)
+    },1800)
+  }
 })
 const byId = id => document.getElementById(id)
 const install = byId('install'), baseCommand = install.textContent
