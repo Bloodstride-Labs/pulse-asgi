@@ -1,15 +1,19 @@
 name: Repeated latency trials
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'bench/repeated.py'
-      - '.github/workflows/repeated.yml'
+    inputs:
+      study:
+        description: Select the comparisons to rerun
+        type: choice
+        default: scheduling
+        options:
+          - scheduling
+          - stream-check
 permissions:
   contents: read
 jobs:
   repeat:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.study == 'scheduling'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -41,12 +45,13 @@ jobs:
           path: .work/trial/repeat/
           if-no-files-found: warn
   stream-check:
-    if: github.event_name == 'push' && github.ref_name != github.event.repository.default_branch
+    if: inputs.study == 'stream-check'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 8276411cc246f1f0701d401048bff4009aeac7f3
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

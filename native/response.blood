@@ -131,14 +131,6 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     let more = flag(msg, c"more_body")
     let body = if flag(x, c"head") { Py.bytes(c"") } else { field(msg, c"body", Py.bytes(c"")) }
     let size = Py.size(body)
-    // Intermediate byte chunks have no response prefix or closing frame.
-    // Emit each one immediately, without allocating a list of framing parts.
-    if more && flag(x, c"chunked") && get(x, c"prefix") == Py.nil() && Py.exact_bytes(body) == 1 {
-        if size > 0 {
-            write(s, Py.format(Py.bytes(c"%x\r\n%b\r\n"), Py.pair(Py.num(size), body)))
-        }
-        return
-    }
     let remaining = Py.integer(get(x, c"remaining"))
     if remaining >= 0 {
         if size > remaining || (!more && size != remaining) {

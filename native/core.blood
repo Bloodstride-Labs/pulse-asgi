@@ -9,7 +9,6 @@ extern service Py {
     fn yes(v: i32) -> u64 = "py_bool"
     fn text(s: std.ffi.CStr) -> u64 = "py_str"
     fn visit(data: u64, f: fn([u8]) -> i64) -> i64 = "py_visit"
-    fn exact_bytes(data: u64) -> i32 = "py_exact_bytes"
     fn format(pattern: u64, value: u64) -> u64 = "py_format"
     fn bytes(s: std.ffi.CStr) -> u64 = "py_bytes"
     fn dict() -> u64 = "py_dict"

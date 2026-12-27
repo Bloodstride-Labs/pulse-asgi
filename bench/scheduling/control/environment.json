@@ -1,0 +1,112 @@
+{
+  "args": {
+    "apps": [
+      "star",
+      "fast"
+    ],
+    "cases": [
+      "json",
+      "upload",
+      "stream",
+      "delay",
+      "mixed"
+    ],
+    "levels": [
+      1,
+      4,
+      16,
+      32,
+      64
+    ],
+    "out": "../study/control",
+    "seconds": 2,
+    "servers": [
+      "pulse"
+    ]
+  },
+  "client_cpus": [
+    1,
+    2,
+    3
+  ],
+  "commands": {
+    "granian": "granian --interface asgi --http 1 --http1-keep-alive --workers 1 --log-level warning --port 18571 {app}",
+    "hypercorn": "hypercorn --bind 127.0.0.1:18571 --workers 1 --log-level warning --keep-alive 5 {app}",
+    "pulse": "pulse_asgi {app} --port 18571 --workers 1 --log-level warning --keep-alive 5",
+    "uvicorn": "uvicorn {app} --port 18571 --workers 1 --log-level warning --no-access-log --timeout-keep-alive 5"
+  },
+  "cpu": "model name\t: 13th Gen Intel(R) Core(TM) i5-13420H",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "python": "3.12.16 (main, Dec 19 2026, 03:03:38) [GCC 12.2.0]",
+  "server_cpu": 0,
+  "source": {
+    "bench/apps.py": "ee66e38a00a99e077fea7a600a38a468def72dbe8353fe8afdca9a81955c2192",
+    "bench/run.py": "730030d1356673e97abf5a352835c8e3a2f44f210be3b63e85c345939bc09009",
+    "bridge.c": "26ad1b1796e888601ef12a875a764e8794c14fb33c1c270fa059968e7dcbc8ab",
+    "native/connection.blood": "9bba6564eba93760ab7c850486aef576a341df2132d3134e93100c1234d5a736",
+    "native/core.blood": "ca80133ea17c2612d9cba9328751b46f09a35a1288dabb964774cff9079a67fc",
+    "native/dispatch.blood": "53aabba244d5fa364ce3d739d99d89d1af4b38cd2544f1025ea8bde8e7e7c454",
+    "native/http.blood": "b799078f8e39c8e203c4aa9869f5693cb1c8877e3b872e657afd3ae5904d65fc",
+    "native/package.blood": "3a177a26a7a48b2f4589172303f132a923a299597def1267f13e14cc552c8598",
+    "native/pool.blood": "5b62eea4bec693139026a71e869b96e4a3c0067a45b4d3866b5ec31c5f11dacf",
+    "native/response.blood": "0660957af0d5300ea1233617ae935565c2d7ceda9380060e2e354c5666fa2c96",
+    "native/websocket.blood": "dd01834fd4d413185528c2c62ea71b58e11b38a349eb1b2d85d2ebf490936808",
+    "native/worker.blood": "a266bcf154d9781a0d784ad8cd32046814aa900283ff337ee0b6e1e34727499b"
+  },
+  "versions": {
+    "Hypercorn": "0.18.0",
+    "PyYAML": "6.0.5",
+    "Pygments": "2.21.1",
+    "aiohappyeyeballs": "2.7.1",
+    "aiohttp": "3.14.5",
+    "aiosignal": "1.4.0",
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "attrs": "26.1.0",
+    "auditwheel": "6.8.2",
+    "build": "1.6.1",
+    "certifi": "2026.11.20",
+    "click": "8.5.1",
+    "fastapi": "0.168.5",
+    "frozenlist": "1.8.0",
+    "granian": "2.8.10",
+    "h11": "0.16.0",
+    "h2": "4.4.1",
+    "hpack": "4.2.0",
+    "httpcore": "1.0.9",
+    "httptools": "0.9.0",
+    "httpx": "0.29.0",
+    "hyperframe": "6.2.1",
+    "idna": "3.22",
+    "iniconfig": "2.3.1",
+    "multidict": "7.3.0",
+    "opentelemetry-api": "1.46.2",
+    "packaging": "26.4",
+    "patchelf": "0.19.3.0",
+    "pip": "25.0.1",
+    "pluggy": "1.7.0",
+    "priority": "2.0.0",
+    "propcache": "0.5.4",
+    "psutil": "7.2.2",
+    "pulse-asgi": "0.1.0a2",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "pyelftools": "0.33",
+    "pyproject_hooks": "1.3.3",
+    "pytest": "9.2.0",
+    "python-dotenv": "1.2.5",
+    "setuptools": "84.2.1",
+    "starlette": "1.11.2",
+    "typing-inspection": "0.4.5",
+    "typing_extensions": "4.16.0",
+    "uv": "0.14.0",
+    "uvicorn": "0.58.0",
+    "uvloop": "0.24.0",
+    "watchfiles": "1.3.0",
+    "websockets": "17.4",
+    "wheel": "0.48.0",
+    "wsproto": "1.3.2",
+    "yarl": "1.25.1"
+  }
+}

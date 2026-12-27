@@ -20,8 +20,8 @@ def require(value, label):
         raise ValueError(label)
 
 
-def points(name):
-    folder = ROOT/name
+def points(name, root=ROOT):
+    folder = root/name
     meta = json.loads((folder/"environment.json").read_text())
     rows = [json.loads(line) for line in (folder/"points.jsonl").read_text().splitlines()]
     require(len({r["raw"] for r in rows}) == len(rows), f"{name} duplicate point")
@@ -33,7 +33,10 @@ def points(name):
         require(len(rows)==len(expected) and expected=={
             (r["app"],r["server"],r["case"],r["concurrency"]) for r in rows
         }, f"{name} incomplete sweep")
-    require(meta["server_cpu"]==0 and meta["client_cpus"]==[1,2,3], name)
+    if name in ("repeat", "stream-check"):
+        require(meta["client_cpus"] and meta["server_cpu"] not in meta["client_cpus"], name)
+    else:
+        require(meta["server_cpu"]==0 and meta["client_cpus"]==[1,2,3], name)
     if name == "matched":
         require(meta["target_ms"] == 20, "unexpected p99 target")
         require({(r["server"],r["app"],r["case"]) for r in rows} ==

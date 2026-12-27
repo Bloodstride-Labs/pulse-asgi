@@ -3,5 +3,9 @@
 bench/optimization/**/*.csv.gz linguist-generated=true
 bench/optimization/**/*.csv linguist-generated=true
 bench/optimization/**/*.jsonl linguist-generated=true
+bench/scheduling/**/*.csv.gz linguist-generated=true
+bench/scheduling/**/*.csv linguist-generated=true
+bench/scheduling/**/*.jsonl linguist-generated=true
+bench/scheduling/points.csv linguist-generated=true
 *.woff2 binary
 *.blood linguist-language=Blood

@@ -82,7 +82,6 @@ Obj py_mod(const char *s) {
     GUARD;
     return keep(PyImport_ImportModule(s));
 }
-int py_exact_bytes(Obj obj) { return PyBytes_CheckExact(obj); }
 Obj py_format(Obj fmt, Obj value) { GUARD; return keep(PyNumber_Remainder(fmt,value)); }
 // Pass a read-only byte span to Blood only for the duration of the call.
 int64_t py_visit(Obj data, int64_t (*visit)(const unsigned char *, size_t)) {

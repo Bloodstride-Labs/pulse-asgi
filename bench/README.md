@@ -1,5 +1,7 @@
 # Loopback measurements
 
+[Delayed I/O and FastAPI mixed traffic](scheduling/RESULTS.md) compares the scheduling candidate in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) with the released alpha 2 wheel and the three external servers. See [the study design](scheduling/README.md) for separate machine results, repeated rounds and the strict comparison rule.
+
 The [alpha 2 study](optimization/RESULTS.md) compares the optimized server with the published alpha 1 wheel, Uvicorn, Granian and Hypercorn. See [the procedure](optimization/README.md) for measured revisions and limitations. The rest of this page describes the earlier baseline.
 
 [All results and losses](results/README.md) · [Machine, commands, dependency versions and source hashes](results/environment.json) · [All points](results/points.jsonl)
