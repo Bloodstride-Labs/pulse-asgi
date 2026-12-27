@@ -18,11 +18,11 @@
 <section class="hero">
 <div class="art"><canvas aria-hidden="true"></canvas><button id="pause" aria-label="Pause animation">Ⅱ</button></div>
 <div class="copy">
-<div class="eyebrow"><i></i> v0.1.0a4 &nbsp; / &nbsp; Linux x86-64</div>
+<div class="eyebrow"><i></i> v0.1.0a5 &nbsp; / &nbsp; Linux x86-64</div>
 <h1>Pulse<span>.</span></h1>
 <h2>ASGI in <em>Blood.</em></h2>
 <p>Run your FastAPI or Starlette application unchanged. One entry point for HTTP/1.1, streaming and WebSockets.</p>
-<div class="links"><a class="primary" href="#start">Get started <b>↓</b></a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a4">Release notes ↗</a></div>
+<div class="links"><a class="primary" href="#start">Get started <b>↓</b></a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a5">Release notes ↗</a></div>
 </div>
 </section>
 <div class="run"><span>01 &nbsp; / &nbsp; LAUNCH</span><code><strong>$</strong> pulse-asgi main:app --workers 2</code><button data-copy="pulse-asgi main:app --workers 2">Copy</button></div>
@@ -30,9 +30,10 @@
 <div class="eyebrow">01 &nbsp; / &nbsp; Quick start</div>
 <h2>Bring your app<span>.</span></h2>
 <p>Use Linux x86-64 with glibc 2.34 or newer. Choose your CPython version and install the wheel inside your app’s virtual environment.</p>
-<div class="install-options"><label>CPython <select id="python"><option>3.12</option><option>3.13</option><option>3.14</option></select></label><a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/SHA256SUMS">Verify checksums ↗</a></div>
-<div class="cmd"><code id="install">python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a4/pulse_asgi-0.1.0a4-cp312-cp312-manylinux_2_34_x86_64.whl</code><button data-install>Copy</button></div>
+<div class="install-options"><label>CPython <select id="python"><option>3.12</option><option>3.13</option><option>3.14</option></select></label><a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/SHA256SUMS">Verify checksums ↗</a></div>
+<div class="cmd"><code id="install">python -m pip install --upgrade https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0a5/pulse_asgi-0.1.0a5-cp312-cp312-manylinux_2_34_x86_64.whl</code><button data-install>Copy</button></div>
 <p>From the folder containing <code>main.py</code>, run <code>pulse-asgi main:app</code>. The listener binds to <code>127.0.0.1:8000</code> by default.</p>
+<p class="note">A flush is requested after 2 ms. A busy loop can take longer. For time-sensitive streams, use <code>--unbuffered</code> to write each chunk directly.</p>
 <a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi#deployment">Deployment and limits ↗</a>
 </section>
 <section class="section" id="design">
@@ -41,25 +42,33 @@
 <div class="flow">
 <article><small>01 / RECEIVE</small><h3>Read the wire</h3><p>httptools parses HTTP requests. Blood builds the ASGI scope and handles WebSocket upgrades with wsproto.</p></article>
 <article><small>02 / DISPATCH</small><h3>Call Python</h3><p>Workers run Python tasks on uvloop. While a response streams, new tasks join the queue so existing streams can make progress.</p></article>
-<article><small>03 / RESPOND</small><h3>Control the flow</h3><p>Blood writes each chunk as the app sends it. The sender waits when the write buffer fills and resumes as it drains.</p></article>
+<article><small>03 / RESPOND</small><h3>Control the flow</h3><p>The first chunk goes straight to the transport. Blood groups small intermediate chunks in separate connection buffers, with one flush callback per worker.</p></article>
 </div>
 </section>
 <section id="benchmarks" class="section">
 <div class="eyebrow">03 &nbsp; / &nbsp; Benchmarks</div>
 <h2>Under load<span>.</span></h2>
-<p>At 64 clients, Pulse served more valid FastAPI requests per second with lower median p99 than Uvicorn and Granian on both machines. The comparison with earlier Pulse releases depended on the host.</p>
+<p>With 64 clients on the same FastAPI app, alpha 5 served more requests per second at lower median p99 than alpha 3, Uvicorn and Granian on both hosts. Individual rounds were less consistent.</p>
 <div class="findings">
-  <article><small>GITHUB RUNNER · 64 CLIENTS</small><h3>6 of 6 wins</h3><p>Pulse beat both rivals in every round. Its median was 10,100 requests/s at 18.835 ms p99. Throughput was 0.35% below alpha 3.</p></article>
-  <article><small>LOCAL WSL2 · 64 CLIENTS</small><h3>3 of 6 wins</h3><p>Pulse led both rivals in three rounds. It lost 6.83% throughput to alpha 2 and 3.84% to alpha 3, but improved p99 against both.</p></article>
-  <article><small>LONGER LOCAL CHECK</small><h3>−6.89% vs a3</h3><p>In ten-second windows Pulse handled 19.90% more requests/s than alpha 2 and 6.89% fewer than alpha 3. The earlier 12% regression varied across runs.</p></article>
+  <article><small>GITHUB RUNNER · 64 CLIENTS</small><h3>4 of 6 wins</h3><p>Pulse reached 10,452 requests/s at 18.744 ms p99. The lead over alpha 3 was narrow, at 1.24% more throughput and 0.460 ms lower p99.</p></article>
+  <article><small>LOCAL WSL2 · 64 CLIENTS</small><h3>5 of 6 wins</h3><p>Pulse reached 3,302 requests/s at 61.264 ms p99. It beat all three targets in five paired rounds.</p></article>
+  <article><small>LOCAL LOSS VS ALPHA 4</small><h3>+3.770 ms p99</h3><p>Alpha 4 had the better local p99 at 57.494 ms. Alpha 5 handled 1.66% more requests/s. On the hosted runner, Granian led throughput at 16 and 32 clients.</p></article>
 </div>
 <div class="explorer">
 <div class="controls">
   <label>Study<select id="study">
-    <option value="hosted">GitHub · Mixed traffic</option>
-    <option value="local">Local · Mixed traffic</option>
-    <option value="confirm">Local · Longer check</option>
-    <option value="components">Local · Single routes</option>
+    <optgroup label="Alpha 5 · Shared flush">
+      <option value="grouped-hosted">Alpha 5 · GitHub</option>
+      <option value="grouped-local">Alpha 5 · Local</option>
+    </optgroup>
+    <optgroup label="Earlier experiments">
+      <option value="hosted">Direct · GitHub</option>
+      <option value="local">Direct · Local</option>
+      <option value="components">Direct · Single routes</option>
+      <option value="second-hosted">Timer · GitHub</option>
+      <option value="replay-local">Timer · Local rerun</option>
+      <option value="second-local">Timer · Excluded</option>
+    </optgroup>
   </select></label>
   <label id="route-label" hidden>Workload<select id="route"></select></label>
   <label id="count">Clients<select id="clients"></select></label>
@@ -68,9 +77,10 @@
 <div id="results" aria-live="polite"></div>
 <p id="rule" class="note"></p>
 </div>
-<p>Each mixed client rotated through JSON, a 64 KiB upload, eight streamed chunks and a 10 ms delay. A win required higher throughput and no higher p99 than both Uvicorn and Granian, with zero errors. The hosted 16-client test favored Granian on both measures.</p>
-<p class="note">The release uses the same server source as the measured candidate. All 3,637,021 timed responses passed validation across 306 points. These short loopback tests used one worker on one logical CPU. Compare servers within each host.</p>
-<div class="data-links"><a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi/blob/v0.1.0a4/bench/mixed64/RESULTS.md">Full results and losses ↗</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/tree/v0.1.0a4/bench/mixed64">Methods and raw requests ↗</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/blob/v0.1.0a4/bench/scheduling/RESULTS.md">Earlier benchmarks ↗</a></div>
+<p>A win required higher throughput at no higher p99 than each of alpha 3, Uvicorn and Granian, with zero errors. Each client rotated through JSON, a 64 KiB upload, eight streamed blocks and a 10 ms async delay.</p>
+<p>The direct-write experiment missed the goal on both hosts. A timer per connection passed on GitHub and missed locally. An earlier local run overlapped a soak test. All 108 affected windows remain visible as excluded, and the whole study was rerun.</p>
+<p class="note">One worker on one logical CPU per server. The benchmarked shared-flush build used the same server sources as v0.1.0a5. The archive includes 8,661,793 validated responses across 828 windows, including earlier experiments and the excluded run. Compare servers within the same host and study.</p>
+<div class="data-links"><a class="inline" href="https://github.com/Bloodstride-Labs/pulse-asgi/blob/v0.1.0a5/bench/joint64/RESULTS.md">Full results and losses ↗</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/tree/v0.1.0a5/bench/joint64">Methods and raw requests ↗</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/blob/v0.1.0a5/bench/mixed64/RESULTS.md">Earlier benchmarks ↗</a></div>
 </section>
 </main>
 <footer><a class="brand" href="#"><img src="mark.svg" alt="" width="34" height="34">Pulse</a><a href="https://github.com/Bloodstride-Labs/pulse-asgi/security">Security</a><a href="https://github.com/Bloodstride-Labs">Bloodstride Labs ↗</a></footer>
