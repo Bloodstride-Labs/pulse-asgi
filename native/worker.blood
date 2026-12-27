@@ -1,0 +1,120 @@
+namespace pulse
+
+priv fn new_task(w: u64, co: u64) -> u64 needs { Py } {
+    send_to(get(w, c"loop"), c"create_task", co)
+}
+
+priv fn invoke(w: u64, spec: u64, receive: u64, send: u64) -> u64 needs { Py } {
+    new_task(w, Py.call(binding(c"_invoke"), get(w, c"app"), spec, receive, send))
+}
+
+priv fn report_life(w: u64, msg: u64) -> u64 needs { Py } {
+    let key = get(msg, c"type")
+    let closing = flag(w, c"stopping")
+    let success = if closing { Py.text(c"lifespan.shutdown.complete") } else { Py.text(c"lifespan.startup.complete") }
+    let failure = if closing { Py.text(c"lifespan.shutdown.failed") } else { Py.text(c"lifespan.startup.failed") }
+    let gate = get(w, c"gate")
+    if Py.truth(run(gate, c"done")) == 1 { return invalid(c"duplicate lifespan acknowledgement") }
+    if eq(key, success) {
+        let _ = send_to(gate, c"set_result", Py.nil())
+    } else {
+        let reason = if eq(key, failure) { field(msg, c"message", key) } else { Py.text(c"invalid lifespan event") }
+        let _ = send_to(gate, c"set_exception", one(builtin(c"RuntimeError"), reason))
+    }
+    done(Py.nil())
+}
+
+priv fn life_done(w: u64, task: u64) needs { Py } {
+    if Py.truth(run(task, c"cancelled")) == 1 { return }
+    let err = run(task, c"exception")
+    let gate = get(w, c"gate")
+    if Py.truth(run(gate, c"done")) == 0 {
+        let e = if err == Py.nil() { one(builtin(c"RuntimeError"), Py.text(c"lifespan ended without acknowledgement")) } else { err }
+        let _ = send_to(gate, c"set_exception", e)
+    } else {
+        if !flag(w, c"stopping") {
+            log_msg(c"error", c"lifespan exited early: %r", err)
+            let _ = run(get(w, c"stop"), c"set")
+        }
+    }
+}
+
+priv fn life_wait(w: u64, msg: std.ffi.CStr) -> u64 needs { Py } {
+    let gate = run(get(w, c"loop"), c"create_future")
+    set(w, c"gate", gate)
+    let _ = send_to(get(w, c"mailbox"), c"put_nowait", event(msg))
+    timeout(gate, get(w, c"lifespan_timeout"))
+}
+
+priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
+    if error != Py.nil() {
+        Py.raise_error(error)
+        return 0
+    }
+    if pc == 0 {
+        let reactor = call(aio(c"get_running_loop"))
+        set(w, c"loop", reactor)
+        set(w, c"active", Py.dict())
+        set(w, c"tasks", call(builtin(c"set")))
+        set(w, c"stop", call(aio(c"Event")))
+        for sig in [2i64, 15] {
+            let _ = two(Py.attr(reactor, c"add_signal_handler"), Py.num(sig), Py.attr(get(w, c"stop"), c"set"))
+        }
+        set(w, c"state", Py.dict())
+        if flag(w, c"lifespan") {
+            let q = call(aio(c"Queue"))
+            set(w, c"mailbox", q)
+            let spec = make_scope(c"lifespan", get(w, c"state"))
+            set(get(spec, c"asgi"), c"spec_version", Py.text(c"2.0"))
+            let task = invoke(w, spec, Py.attr(q, c"get"), routine(21, w))
+            set(w, c"life", task)
+            let _ = send_to(task, c"add_done_callback", callback(22, w))
+            return Py.step(1, life_wait(w, c"lifespan.startup"))
+        }
+    }
+    if pc <= 1 {
+        let kw = Py.dict()
+        set(kw, c"protocol_factory", two(symbol(c"functools", c"partial"), binding(c"Protocol"), w))
+        set(kw, c"host", get(w, c"host"))
+        set(kw, c"port", get(w, c"port"))
+        set(kw, c"reuse_port", get(w, c"child"))
+        set(kw, c"backlog", get(w, c"backlog"))
+        return Py.step(2, Py.named(Py.attr(get(w, c"loop"), c"create_server"), kw))
+    }
+    if pc == 2 {
+        set(w, c"server", value)
+        log_msg(c"info", c"listening on %s", Py.attr(value, c"sockets"))
+        return Py.step(3, run(get(w, c"stop"), c"wait"))
+    }
+    if pc == 3 {
+        set(w, c"stopping", Py.yes(1))
+        let _ = run(get(w, c"server"), c"close")
+        let active = one(builtin(c"list"), run(get(w, c"active"), c"values"))
+        for i in 0..Py.size(active) {
+            let s = Py.arg(active, i)
+            if !flag(s, c"exchange") || flag(s, c"ws") { close(s) }
+        }
+        if flag(w, c"tasks") {
+            let kw = Py.dict()
+            set(kw, c"fs", one(builtin(c"list"), get(w, c"tasks")))
+            set(kw, c"timeout", get(w, c"grace"))
+            return Py.step(4, Py.named(aio(c"wait"), kw))
+        }
+    }
+    if pc == 4 {
+        let pending = one(builtin(c"list"), Py.arg(value, 1))
+        for i in 0..Py.size(pending) {
+            let _ = run(Py.arg(pending, i), c"cancel")
+        }
+    }
+    if pc <= 4 {
+        let active = one(builtin(c"list"), run(get(w, c"active"), c"values"))
+        for i in 0..Py.size(active) { close(Py.arg(active, i)) }
+        if flag(w, c"lifespan") {
+            if Py.truth(run(get(w, c"life"), c"done")) == 1 { return invalid(c"lifespan task exited") }
+            return Py.step(5, life_wait(w, c"lifespan.shutdown"))
+        }
+    }
+    if pc == 5 { return Py.step(6, timeout(get(w, c"life"), get(w, c"lifespan_timeout"))) }
+    done(Py.nil())
+}

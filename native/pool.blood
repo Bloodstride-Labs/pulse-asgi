@@ -1,0 +1,68 @@
+namespace pulse
+
+// Separate interpreters with independent event loops and SO_REUSEPORT listeners.
+priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
+    if err != Py.nil() {
+        Py.raise_error(err)
+        return 0
+    }
+    if pc == 0 {
+        let reactor = call(aio(c"get_running_loop"))
+        let stop = call(aio(c"Event"))
+        set(w, c"stop", stop)
+        set(w, c"children", Py.list())
+        set(w, c"restarts", Py.num(0))
+        for sig in [2i64, 15] {
+            let _ = two(Py.attr(reactor, c"add_signal_handler"), Py.num(sig), Py.attr(stop, c"set"))
+        }
+    }
+    let children = get(w, c"children")
+    let n = Py.integer(get(w, c"workers"))
+    let stopping = Py.truth(run(get(w, c"stop"), c"is_set")) == 1
+    if stopping && pc != 2 {
+        let deadline = Py.add(call(symbol(c"time", c"monotonic")), Py.add(get(w, c"grace"), Py.add(get(w, c"lifespan_timeout"), Py.num(2))))
+        set(w, c"deadline", deadline)
+    }
+    for i in 0..n {
+        let child = if i < Py.size(children) { Py.arg(children, i) } else { Py.nil() }
+        if child != Py.nil() && run(child, c"poll") == Py.nil() {
+            if stopping {
+                if pc != 2 {
+                    let _ = run(child, c"terminate")
+                } else {
+                    if Py.truth(two(symbol(c"operator", c"gt"), call(symbol(c"time", c"monotonic")), get(w, c"deadline"))) == 1 {
+                        let _ = run(child, c"kill")
+                    }
+                }
+            }
+            continue
+        }
+        if stopping { continue }
+        if child != Py.nil() {
+            log_msg(c"warning", c"worker exited with %s", Py.attr(child, c"returncode"))
+            let count = Py.integer(get(w, c"restarts"))
+            if count >= Py.integer(get(w, c"max_restarts")) {
+                let _ = run(get(w, c"stop"), c"set")
+                set(w, c"failed", Py.yes(1))
+                break
+            }
+            set(w, c"restarts", Py.num(count + 1))
+        }
+        let proc = one(symbol(c"subprocess", c"Popen"), get(w, c"command"))
+        if child == Py.nil() {
+            let _ = send_to(children, c"append", proc)
+        } else {
+            let _ = two(Py.attr(children, c"__setitem__"), Py.num(i), proc)
+        }
+    }
+    if stopping {
+        for i in 0..Py.size(children) {
+            if run(Py.arg(children, i), c"poll") == Py.nil() {
+                return Py.step(2, one(aio(c"sleep"), get(w, c"interval")))
+            }
+        }
+        if flag(w, c"failed") { return invalid(c"worker restart budget exhausted") }
+        return done(Py.nil())
+    }
+    Py.step(1, one(aio(c"sleep"), get(w, c"interval")))
+}

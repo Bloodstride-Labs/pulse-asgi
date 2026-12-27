@@ -1,0 +1,14 @@
+.work/
+__pycache__/
+*.pyc
+*.so
+*.a
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+wheelhouse/
+.env
+*.log
+native/.blood/

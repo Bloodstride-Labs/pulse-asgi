@@ -1,0 +1,81 @@
+namespace pulse
+
+extern service Py {
+    fn arg(a: u64, i: i64) -> u64 = "py_arg"
+    fn call(f: u64, a: u64, b: u64, c: u64, d: u64) -> u64 = "py_call"
+    fn num(i: i64) -> u64 = "py_num"
+    fn step(i: i64, v: u64) -> u64 = "py_step"
+    fn nil() -> u64 = "py_nil"
+    fn yes(v: i32) -> u64 = "py_bool"
+    fn text(s: std.ffi.CStr) -> u64 = "py_str"
+    fn bytes(s: std.ffi.CStr) -> u64 = "py_bytes"
+    fn dict() -> u64 = "py_dict"
+    fn list() -> u64 = "py_list"
+    fn pair(a: u64, b: u64) -> u64 = "py_pair"
+    fn get(d: u64, k: std.ffi.CStr) -> u64 = "py_get"
+    fn set(d: u64, k: std.ffi.CStr, v: u64) = "py_set"
+    fn attr(o: u64, k: std.ffi.CStr) -> u64 = "py_attr"
+    fn named(f: u64, kw: u64) -> u64 = "py_kw"
+    fn size(o: u64) -> i64 = "py_len"
+    fn integer(o: u64) -> i64 = "py_int"
+    fn truth(o: u64) -> i32 = "py_truth"
+    fn equal(a: u64, b: u64) -> i32 = "py_eq"
+    fn instance(o: u64, cls: u64) -> i32 = "py_is"
+    fn error() -> u64 = "py_error"
+    fn raise_error(e: u64) = "py_raise"
+    fn module(s: std.ffi.CStr) -> u64 = "py_mod"
+    fn next(it: u64) -> u64 = "py_next"
+    fn contains(a: u64, b: u64) -> i32 = "py_contains"
+    fn add(a: u64, b: u64) -> u64 = "py_add"
+    fn slice(a: u64, start: i64, end: i64) -> u64 = "py_slice"
+}
+
+priv fn symbol(m: std.ffi.CStr, k: std.ffi.CStr) -> u64 needs { Py } { Py.attr(Py.module(m), k) }
+priv fn aio(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"asyncio", k) }
+priv fn binding(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"pulse_asgi.runtime", k) }
+priv fn builtin(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"builtins", k) }
+priv fn http(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"h11", k) }
+priv fn ws(k: std.ffi.CStr) -> u64 needs { Py } { symbol(c"wsproto.events", k) }
+priv fn get(d: u64, k: std.ffi.CStr) -> u64 needs { Py } { Py.get(d, k) }
+priv fn set(d: u64, k: std.ffi.CStr, v: u64) needs { Py } { Py.set(d, k, v) }
+priv fn flag(d: u64, k: std.ffi.CStr) -> bool needs { Py } { Py.truth(get(d, k)) == 1 }
+priv fn eq(a: u64, b: u64) -> bool needs { Py } { Py.equal(a, b) == 1 }
+priv fn kind(o: u64, cls: u64) -> bool needs { Py } { Py.instance(o, cls) == 1 }
+priv fn call(f: u64) -> u64 needs { Py } { Py.call(f, 0, 0, 0, 0) }
+priv fn one(f: u64, a: u64) -> u64 needs { Py } { Py.call(f, a, 0, 0, 0) }
+priv fn two(f: u64, a: u64, b: u64) -> u64 needs { Py } { Py.call(f, a, b, 0, 0) }
+priv fn run(o: u64, k: std.ffi.CStr) -> u64 needs { Py } { call(Py.attr(o, k)) }
+priv fn send_to(o: u64, k: std.ffi.CStr, a: u64) -> u64 needs { Py } { one(Py.attr(o, k), a) }
+priv fn field(d: u64, k: std.ffi.CStr, fallback: u64) -> u64 needs { Py } {
+    let v = get(d, k)
+    if v == Py.nil() { fallback } else { v }
+}
+priv fn event(name: std.ffi.CStr) -> u64 needs { Py } {
+    let e = Py.dict()
+    set(e, c"type", Py.text(name))
+    e
+}
+priv fn make_scope(name: std.ffi.CStr, state: u64) -> u64 needs { Py } {
+    let s = event(name)
+    let versions = Py.dict()
+    set(versions, c"version", Py.text(c"3.0"))
+    set(versions, c"spec_version", Py.text(c"2.5"))
+    set(s, c"asgi", versions)
+    set(s, c"state", state)
+    s
+}
+priv fn callback(op: i64, s: u64) -> u64 needs { Py } {
+    Py.call(symbol(c"functools", c"partial"), binding(c"_callback"), Py.num(op), s, 0)
+}
+priv fn routine(op: i64, s: u64) -> u64 needs { Py } {
+    Py.call(symbol(c"functools", c"partial"), binding(c"_drive"), Py.num(op), s, 0)
+}
+priv fn done(v: u64) -> u64 needs { Py } { Py.step(0, v) }
+priv fn invalid(s: std.ffi.CStr) -> u64 needs { Py } {
+    Py.raise_error(one(builtin(c"RuntimeError"), Py.text(s)))
+    0
+}
+priv fn timeout(co: u64, duration: u64) -> u64 needs { Py } { two(aio(c"wait_for"), co, duration) }
+priv fn log_msg(level: std.ffi.CStr, msg: std.ffi.CStr, value: u64) needs { Py } {
+    let _ = two(Py.attr(binding(c"logger"), level), Py.text(msg), value)
+}

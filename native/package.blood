@@ -1,0 +1,4 @@
+Package {
+    name: "pulse"
+    ffi: Ffi { symbols: ["py_*", "pulse_dispatch"] }
+}

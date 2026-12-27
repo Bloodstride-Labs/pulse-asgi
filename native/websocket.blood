@@ -1,0 +1,142 @@
+namespace pulse
+
+priv fn ws_write(s: u64, e: u64) needs { Py } {
+    write(s, send_to(get(s, c"ws"), c"send", e))
+}
+
+priv fn upgrade_ws(s: u64, spec: u64, headers: u64, target: u64) needs { Py } {
+    let channel = one(symbol(c"wsproto", c"WSConnection"), Py.attr(symbol(c"wsproto", c"ConnectionType"), c"SERVER"))
+    let _ = two(Py.attr(channel, c"initiate_upgrade_connection"), headers, target)
+    let opening = Py.next(run(channel, c"events"))
+    if !kind(opening, ws(c"Request")) {
+        reject(s, 400)
+        return
+    }
+    set(s, c"ws", channel)
+    set(spec, c"scheme", Py.text(c"ws"))
+    set(spec, c"subprotocols", Py.attr(opening, c"subprotocols"))
+    set(s, c"pending", Py.arg(Py.attr(get(s, c"http"), c"trailing_data"), 0))
+    timer(s, c"reader", 0, 0)
+    pause(s)
+    start_app(s, spec)
+}
+
+priv fn ws_end(s: u64, code: i64, reason: u64) needs { Py } {
+    let x = get(s, c"exchange")
+    let kw = Py.dict()
+    set(kw, c"code", Py.num(code))
+    set(kw, c"reason", reason)
+    ws_write(s, Py.named(ws(c"CloseConnection"), kw))
+    set(x, c"finished", Py.yes(1))
+    disconnect(x, code)
+    close(s)
+}
+
+priv fn ws_input(s: u64, data: u64) needs { Py } {
+    let _ = send_to(get(s, c"ws"), c"receive_data", data)
+    timer(s, c"reader", 7, get(get(s, c"worker"), c"ws_timeout"))
+    ws_pump(s)
+}
+
+priv fn ws_pump(s: u64) needs { Py } {
+    let channel = get(s, c"ws")
+    let x = get(s, c"exchange")
+    let events = run(channel, c"events")
+    for _i in 0..64 {
+        if Py.integer(run(get(x, c"inbox"), c"qsize")) >= 16 {
+            pause(s)
+            return
+        }
+        let e = Py.next(events)
+        if e == Py.nil() { return }
+        if kind(e, ws(c"Ping")) {
+            ws_write(s, run(e, c"response"))
+        } else {
+            if kind(e, ws(c"CloseConnection")) {
+                let code = Py.integer(Py.attr(e, c"code"))
+                set(x, c"reason", Py.attr(e, c"reason"))
+                disconnect(x, code)
+                ws_write(s, run(e, c"response"))
+                close(s)
+                return
+            }
+            if kind(e, ws(c"Message")) {
+                let text = kind(e, ws(c"TextMessage"))
+                let parts = field(x, c"fragments", Py.list())
+                let chunk = Py.attr(e, c"data")
+                let count = Py.integer(field(x, c"length", Py.num(0))) + Py.size(if text { run(chunk, c"encode") } else { chunk })
+                if count > Py.integer(get(get(s, c"worker"), c"max_message")) || Py.size(parts) >= 4096 {
+                    ws_end(s, 1009, Py.text(c"message too large"))
+                    return
+                }
+                let _ = send_to(parts, c"append", chunk)
+                set(x, c"fragments", parts)
+                set(x, c"length", Py.num(count))
+                if Py.truth(Py.attr(e, c"message_finished")) == 1 {
+                    let msg = event(c"websocket.receive")
+                    if text {
+                        set(msg, c"text", send_to(Py.text(c""), c"join", parts))
+                    } else {
+                        set(msg, c"bytes", send_to(Py.bytes(c""), c"join", parts))
+                    }
+                    queue_event(x, msg)
+                    set(x, c"fragments", Py.list())
+                    set(x, c"length", Py.num(0))
+                }
+            }
+        }
+    }
+    let _ = send_to(get(get(s, c"worker"), c"loop"), c"call_soon", callback(8, s))
+}
+
+priv fn websocket_send(s: u64, x: u64, msg: u64) needs { Py } {
+    let t = get(msg, c"type")
+    let kw = Py.dict()
+    if !flag(x, c"started") {
+        if eq(t, Py.text(c"websocket.close")) {
+            set(kw, c"status_code", Py.num(403))
+            ws_write(s, Py.named(ws(c"RejectConnection"), kw))
+            set(x, c"status", Py.num(403))
+            set(x, c"finished", Py.yes(1))
+            close(s)
+            return
+        }
+        if !eq(t, Py.text(c"websocket.accept")) {
+            let _ = invalid(c"expected websocket.accept")
+            return
+        }
+        let protocol = get(msg, c"subprotocol")
+        if protocol != Py.nil() && Py.contains(get(get(x, c"scope"), c"subprotocols"), protocol) == 0 {
+            let _ = invalid(c"unoffered subprotocol")
+            return
+        }
+        set(kw, c"subprotocol", protocol)
+        set(kw, c"extra_headers", field(msg, c"headers", Py.list()))
+        ws_write(s, Py.named(ws(c"AcceptConnection"), kw))
+        set(x, c"started", Py.yes(1))
+        set(x, c"status", Py.num(101))
+        timer(s, c"deadline", 0, 0)
+        timer(s, c"reader", 7, get(get(s, c"worker"), c"ws_timeout"))
+        resume(s)
+        if flag(s, c"pending") { ws_input(s, get(s, c"pending")) }
+        set(s, c"pending", Py.nil())
+        return
+    }
+    if eq(t, Py.text(c"websocket.close")) {
+        ws_end(s, Py.integer(field(msg, c"code", Py.num(1000))), get(msg, c"reason"))
+        return
+    }
+    let text = get(msg, c"text")
+    let data = get(msg, c"bytes")
+    if !eq(t, Py.text(c"websocket.send")) || (text == Py.nil()) == (data == Py.nil()) {
+        let _ = invalid(c"expected exactly one WebSocket payload")
+        return
+    }
+    if text == Py.nil() {
+        set(kw, c"data", data)
+        ws_write(s, Py.named(ws(c"BytesMessage"), kw))
+    } else {
+        set(kw, c"data", text)
+        ws_write(s, Py.named(ws(c"TextMessage"), kw))
+    }
+}

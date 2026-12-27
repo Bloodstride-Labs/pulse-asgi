@@ -1,0 +1,69 @@
+namespace pulse
+
+@export("pulse_dispatch")
+pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
+    let s = Py.arg(args, 1)
+    if op == 90 {
+        let pc = Py.integer(Py.arg(args, 2))
+        if pc == 0 { return Py.step(1, one(s, Py.num(42))) }
+        if Py.arg(args, 4) != Py.nil() { Py.raise_error(Py.arg(args, 4)) }
+        return done(Py.arg(args, 3))
+    }
+    if op == 20 || op == 21 || op == 30 || op == 10 || op == 11 {
+        let pc = Py.integer(Py.arg(args, 2))
+        let v = Py.arg(args, 3)
+        let err = Py.arg(args, 4)
+        if op == 20 { return worker(s, pc, v, err) }
+        if op == 30 { return supervise(s, pc, err) }
+        if err != Py.nil() {
+            Py.raise_error(err)
+            return 0
+        }
+        if op == 21 { return report_life(s, v) }
+        if op == 10 { return receive(s, pc, v) }
+        return deliver(s, pc, v)
+    }
+    if op == 12 {
+        completed(s, Py.arg(args, 2))
+        return 0
+    }
+    if op == 22 {
+        life_done(s, Py.arg(args, 2))
+        return 0
+    }
+    if op == 99 {
+        let e = Py.arg(args, 2)
+        let conn = field(s, c"connection", s)
+        if flag(conn, c"transport") {
+            if kind(e, http(c"RemoteProtocolError")) {
+                reject(conn, Py.integer(Py.attr(e, c"error_status_hint")))
+            } else {
+                log_msg(c"warning", c"protocol exception: %r", e)
+                reject(conn, 400)
+            }
+        } else { log_msg(c"error", c"callback exception: %r", e) }
+        return 0
+    }
+    match op {
+        1 => connected(s, Py.arg(args, 2)),
+        2 => incoming(s, Py.arg(args, 2)),
+        3 => lost(s),
+        4 => {
+            set(s, c"blocked", Py.yes(1))
+            let _ = run(get(s, c"ready"), c"clear")
+            timer(s, c"drain", 13, get(get(s, c"worker"), c"write_timeout"))
+        },
+        5 => {
+            set(s, c"blocked", Py.yes(0))
+            timer(s, c"drain", 0, 0)
+            let _ = run(get(s, c"ready"), c"set")
+        },
+        6 => close(s),
+        7 => { if flag(s, c"idle") { close(s) } else { reject(s, 408) } },
+        8 => pump(s),
+        9 => reject(s, 504),
+        13 => { let _ = run(get(s, c"transport"), c"abort") },
+        _ => { return invalid(c"unknown callback") }
+    }
+    0
+}

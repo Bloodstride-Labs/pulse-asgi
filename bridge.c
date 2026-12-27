@@ -1,0 +1,100 @@
+// Generic CPython ABI for synchronous Blood entry points. No protocol state lives here.
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+#include <stdint.h>
+
+extern uint64_t pulse_dispatch(int64_t, uint64_t);
+extern int blood_last_trap_code(void);
+
+// Every handle is valid until this entry returns. Each nested call owns its
+// own roots so reentrant Python calls cannot invalidate the caller's borrows.
+typedef struct {
+    PyObject *small[96], **refs;
+    size_t len, cap;
+} Frame;
+static _Thread_local Frame *frame;
+typedef PyObject *Obj;
+static Obj keep(Obj o) {
+    if (!o) return Py_None;
+    Frame *f = frame;
+    if (f->len == f->cap) {
+        Obj *p = PyMem_Malloc(sizeof(Obj) * f->cap * 2);
+        if (!p) { Py_DECREF(o); PyErr_NoMemory(); return Py_None; }
+        memcpy(p, f->refs, f->len * sizeof(Obj));
+        if (f->refs != f->small) PyMem_Free(f->refs);
+        f->refs = p;
+        f->cap *= 2;
+    }
+    f->refs[f->len++] = o;
+    return o;
+}
+#define GUARD if (PyErr_Occurred()) return Py_None
+Obj py_arg(Obj a, int64_t i) { GUARD; return keep(PySequence_GetItem(a,i)); }
+Obj py_num(int64_t i) { GUARD; return keep(PyLong_FromLongLong(i)); }
+Obj py_step(int64_t i, Obj v) { GUARD; return keep(Py_BuildValue("(LO)", (long long)i, v)); }
+Obj py_call(Obj f, Obj a, Obj b, Obj c, Obj d) {
+    GUARD;
+    Obj args[] = {a,b,c,d};
+    return keep(PyObject_Vectorcall(f,args,d?4:c?3:b?2:a?1:0,NULL));
+}
+
+Obj py_nil(void) { return Py_None; }
+Obj py_mod(const char *s) { GUARD; return keep(PyImport_ImportModule(s)); }
+Obj py_next(Obj it) { GUARD; Obj x = PyIter_Next(it); return x ? keep(x) : Py_None; }
+int py_contains(Obj a, Obj b) { return !PyErr_Occurred() && PySequence_Contains(a,b)>0; }
+Obj py_add(Obj a, Obj b) { GUARD; return keep(PyNumber_Add(a,b)); }
+Obj py_slice(Obj a, int64_t n, int64_t m) { GUARD; return keep(PySequence_GetSlice(a,n,m)); }
+Obj py_bool(int v) { return v ? Py_True : Py_False; }
+Obj py_str(const char *s) { GUARD; return keep(PyUnicode_FromString(s)); }
+Obj py_bytes(const char *s) { GUARD; return keep(PyBytes_FromString(s)); }
+Obj py_dict(void) { GUARD; return keep(PyDict_New()); }
+Obj py_list(void) { GUARD; return keep(PyList_New(0)); }
+Obj py_pair(Obj a, Obj b) { GUARD; return keep(PyTuple_Pack(2,a,b)); }
+Obj py_get(Obj d, const char *s) {
+    GUARD;
+    if (!PyDict_Check(d)) { PyErr_SetString(PyExc_TypeError,"expected dict"); return Py_None; }
+    Obj v = PyDict_GetItemString(d,s);
+    return v ? keep(Py_NewRef(v)) : Py_None;
+}
+void py_set(Obj d, const char *s, Obj v) {
+    if (!PyErr_Occurred()) PyDict_SetItemString(d,s,v);
+}
+Obj py_attr(Obj o, const char *s) { GUARD; return keep(PyObject_GetAttrString(o,s)); }
+Obj py_kw(Obj f, Obj kw) {
+    GUARD;
+    Obj a = keep(PyTuple_New(0));
+    GUARD;
+    return keep(PyObject_Call(f,a,kw));
+}
+int64_t py_len(Obj v) { return PyErr_Occurred() ? 0 : PyObject_Length(v); }
+int64_t py_int(Obj v) { return PyErr_Occurred() ? 0 : PyLong_AsLongLong(v); }
+int py_truth(Obj o) { return !PyErr_Occurred() && PyObject_IsTrue(o)>0; }
+int py_eq(Obj a, Obj b) { return !PyErr_Occurred() && PyObject_RichCompareBool(a,b,Py_EQ)>0; }
+int py_is(Obj a, Obj cls) { return !PyErr_Occurred() && PyObject_IsInstance(a,cls)>0; }
+Obj py_error(void) {
+    if (!PyErr_Occurred()) return Py_None;
+    return keep(PyErr_GetRaisedException());
+}
+void py_raise(Obj e) { if (!PyErr_Occurred()) PyErr_SetRaisedException(Py_NewRef(e)); }
+
+static Obj dispatch(Obj self, Obj args) {
+    if (PyTuple_GET_SIZE(args)<1) return PyErr_Format(PyExc_TypeError,"missing operation");
+    long op = PyLong_AsLong(PyTuple_GET_ITEM(args,0));
+    if (PyErr_Occurred()) return NULL;
+    Frame local = {.refs=local.small, .cap=96}, *outer = frame;
+    frame = &local;
+    Obj ret = (Obj)(uintptr_t)pulse_dispatch(op,(uintptr_t)args);
+    int trap = blood_last_trap_code();
+    if (trap) PyErr_Format(PyExc_RuntimeError,"Blood trap %d",trap);
+    Obj result = PyErr_Occurred() ? NULL : Py_NewRef(ret ? ret : Py_None);
+    frame = outer;
+    while (local.len) Py_DECREF(local.refs[--local.len]);
+    if (local.refs != local.small) PyMem_Free(local.refs);
+    return result;
+}
+static PyMethodDef methods[] = {
+    {"dispatch",dispatch,METH_VARARGS,"Invoke a Blood callback."},
+    {NULL,NULL,0,NULL}
+};
+static struct PyModuleDef mod = {PyModuleDef_HEAD_INIT,"_native",NULL,-1,methods};
+PyMODINIT_FUNC PyInit__native(void) { return PyModule_Create(&mod); }
