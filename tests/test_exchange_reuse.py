@@ -91,8 +91,9 @@ def test_nonempty_final_and_buffer_views_do_not_leak_on_reuse():
             connection.close()
 
 
-def test_intermediate_chunk_is_not_held_until_end():
-    with server(APP,"--no-lifespan") as (port,_):
+@pytest.mark.parametrize("options", [(), ("--unbuffered",)])
+def test_intermediate_chunk_is_not_held_until_end(options):
+    with server(APP,"--no-lifespan",*options) as (port,_):
         with dial(port) as sock:
             sock.sendall(b"POST /duplex HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\nConnection: close\r\n\r\n")
             with sock.makefile("rb") as f:
@@ -131,8 +132,9 @@ def test_concurrent_connections_never_mix_stream_bytes():
             assert f.read()==b"3\r\n!"+key+b"\r\n0\r\n\r\n"
 
 
-def test_fragment_order_around_small_and_large_sends():
-    with server(APP,"--no-lifespan") as (port,_):
+@pytest.mark.parametrize("options", [(), ("--unbuffered",)])
+def test_fragment_order_around_small_and_large_sends(options):
+    with server(APP,"--no-lifespan",*options) as (port,_):
         client=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
         try:
             client.request("GET","/burst")
