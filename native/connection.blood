@@ -122,7 +122,7 @@ priv fn lost(s: u64) needs { Py } {
     // The parser owns callbacks bound to s. Release it at transport teardown.
     set(s, c"http", Py.nil())
     set(s, c"on_done", Py.nil())
-    timer(s, c"flush", 0, 0)
+    set(s, c"batch", Py.nil())
     set(s, c"output", Py.nil())
     set(s, c"write", Py.nil())
     set(s, c"pipeline", Py.nil())

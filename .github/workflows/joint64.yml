@@ -1,4 +1,4 @@
-name: Buffered and direct ASGI comparison
+name: Shared flush ASGI comparison
 on:
   workflow_dispatch:
   push:

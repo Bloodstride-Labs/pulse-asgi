@@ -64,6 +64,8 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         set(w, c"tasks", call(builtin(c"set")))
         set(w, c"streams", Py.num(0))
         set(w, c"flush_interval", one(builtin(c"float"), Py.text(c"0.002")))
+        set(w, c"later", Py.attr(reactor, c"call_later"))
+        set(w, c"flush_callback", callback(15, w))
         set(w, c"stop", call(aio(c"Event")))
         for sig in [2i64, 15] {
             let _ = two(Py.attr(reactor, c"add_signal_handler"), Py.num(sig), Py.attr(get(w, c"stop"), c"set"))

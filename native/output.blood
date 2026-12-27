@@ -1,31 +1,64 @@
 namespace pulse
 
-// Bounded per-connection send buffer for framed HTTP data. Every enqueued
-// frame has its own immutable storage and an independent scheduled flush.
-// The first body goes straight to the transport. Never postpone the timer
-// on further sends. No HTTP bytes can cross a response boundary.
+// A worker has one pending flush per batch. Each connection owns its
+// framed bytes; the worker queue holds connection references, never payloads.
+// New arrivals join the existing deadline instead of extending it.
+priv fn register_output(s: u64) needs { Py } {
+    let w = get(s, c"worker")
+    let batch = get(w, c"batch")
+    if batch == Py.nil() {
+        batch = Py.list()
+        let _ = two(get(w, c"later"), get(w, c"flush_interval"), get(w, c"flush_callback"))
+        set(w, c"batch", batch)
+    }
+    if get(s, c"batch") != batch {
+        append(batch, s)
+        set(s, c"batch", batch)
+    }
+}
+
+// Flush on completion, errors, buffer pressure or the worker's timer.
+// Clear ownership before transport.write can enter a flow-control callback.
 priv fn drain_output(s: u64) needs { Py } {
     let parts = get(s, c"output")
     if parts == Py.nil() { return }
-    timer(s, c"flush", 0, 0)
     set(s, c"output", Py.nil())
     set(s, c"queued", Py.num(0))
     write(s, send_to(Py.bytes(c""), c"join", parts))
 }
 
+priv fn flush_batch(w: u64) needs { Py } {
+    let batch = get(w, c"batch")
+    set(w, c"batch", Py.nil())
+    for i in 0..Py.size(batch) {
+        let s = Py.arg(batch, i)
+        if get(s, c"batch") != batch { continue }
+        set(s, c"batch", Py.nil())
+        if flag(s, c"closed") || !flag(s, c"output") { continue }
+        drain_output(s)
+        // A reset on one socket must not prevent another stream from flushing.
+        let error = Py.error()
+        if error != Py.nil() {
+            log_msg(c"warning", c"stream write failed: %r", error)
+            close(s)
+            let _ = Py.error()
+        }
+    }
+}
+
+// At most 12 KiB plus one frame of at most 4096 payload bytes, and at
+// most 32 queued chunks. No mutable or application-owned view is retained.
 priv fn enqueue_chunk(s: u64, line: u64, body: u64, size: i64) needs { Py } {
     let parts = get(s, c"output")
     if parts == Py.nil() {
+        register_output(s)
         parts = Py.list()
         set(s, c"output", parts)
-        timer(s, c"flush", 15, get(get(s, c"worker"), c"flush_interval"))
     }
     let queued = Py.integer(get(s, c"queued")) + Py.size(line) + size + 2
     append(parts, line)
     append(parts, body)
     append(parts, Py.bytes(c"\r\n"))
     set(s, c"queued", Py.num(queued))
-    // 12 KiB plus at most one 4 KiB frame and its framing. Also
-    // bound the number of references for very small chunks.
     if queued >= 12288 || Py.size(parts) >= 96 { drain_output(s) }
 }
