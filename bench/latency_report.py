@@ -207,64 +207,6 @@ def profiles(lines):
     table(lines,["Route","Alpha 2","Pilot","Candidate"],values)
 
 
-def publish(trials):
-    """Use the same server order and selection rules in the README and site."""
-    root = ROOT.parents[1]
-    catalog = []
-    summary = []
-
-    def add(study, app, case, n, rep, rows):
-        require(all(rows), "missing public data")
-        catalog.append(dict(study=study, route=label(app,case), clients=n, round=rep,
-                            scores=[[r["rps"],r["p99_ms"],r.get("concurrency",n),r["errors"]]
-                                    for r in rows]))
-
-    # In the follow-up the original build is the released implementation.
-    for name, routes, rounds, names in [
-        ("repeat", FOCUS, 3, REPEATED),
-        ("stream-check", [("fast","mixed")], 5,
-         ("original","uvicorn","granian","hypercorn","alpha2","pulse"))
-    ]:
-        idx = {(r["app"],r["case"],r["concurrency"],r["round"],r["server"]):r
-               for r in trials[name]}
-        for app, case in routes:
-            for n in LOADS:
-                group = [[idx[app,case,n,i,k] for k in names] for i in range(1,rounds+1)]
-                typical = [med(column) for column in zip(*group)]
-                add(name,app,case,n,0,typical)
-                for i,one in enumerate(group,1):
-                    add(name,app,case,n,i,one)
-                if name=="repeat":
-                    wins = sum(direction(one)=="Ahead" for one in group)
-                    summary.append([label(app,case),n,*map(observation,typical),
-                                    direction(typical),f"{wins}/3"])
-
-    for app in APPS:
-        for case in CASES:
-            closest = [min(candidates(trials["matched"],app,case,k),
-                           key=lambda r:abs(r["p99_ms"]-20)) for k in SERVERS]
-            add("target",app,case,0,0,closest)
-            sets = [(trials["sweep"],k) for k in SERVERS]+[(trials["control"],"pulse")]
-            add("ceiling",app,case,0,0,[best(rows,app,case,k) for rows,k in sets])
-            for n in (1,4,*LOADS):
-                add("loads",app,case,n,0,[next(r for r in candidates(rows,app,case,k)
-                                               if r["concurrency"]==n) for rows,k in sets])
-
-    require(len(catalog)==124,"unexpected chart count")
-    (root/"site/results.json").write_text(
-        "\n".join(["["]+[json.dumps(r,separators=(",",":"))+("," if i<len(catalog)-1 else "")
-                         for i,r in enumerate(catalog)]+["]",""]),encoding="utf8",newline="\n")
-    readme = root/"README.md"
-    prefix, start, content = readme.read_text(encoding="utf8").partition("<!-- scheduling:start -->")
-    _, end, suffix = content.partition("<!-- scheduling:end -->")
-    require(start and end,"missing scheduling table markers")
-    markdown = []
-    table(markdown,["Route","Clients","Alpha 3","Uvicorn","Granian","Hypercorn","Alpha 2",
-                    "vs both","Wins"],summary)
-    readme.write_text(prefix+start+"\n\n"+"\n".join(markdown)+"\n"+end+suffix,
-                      encoding="utf8",newline="\n")
-
-
 def main():
     trials = {name:points(name,ROOT) for name in ("control","pilot","sweep","matched","repeat","stream-check")}
     lines = ["# Delayed I/O and mixed traffic", "",
@@ -286,7 +228,6 @@ def main():
               f"{soak['samples'][-1][3]} open file descriptors. This local check of the scheduling "
               "candidate is excluded from the throughput comparisons.", ""]
     (ROOT/"RESULTS.md").write_text("\n".join(lines),encoding="utf8",newline="\n")
-    publish(trials)
     print("\n".join(lines[:28]))
 
 

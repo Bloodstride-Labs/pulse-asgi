@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0a4
+
+[Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a4) · [Mixed traffic PR](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) · [Measurements and losses](bench/mixed64/RESULTS.md)
+
+- Queue new HTTP tasks while a worker is streaming. This gives pending stream continuations a chance to run. Eligible requests can start immediately again after the last stream completes, fails or is cancelled.
+- Reuse the last encoded HTTP chunk size within a response. Each body block is still supplied by the app and written on its own send.
+- Reduce temporary CPython references during flag checks. Add regression tests for overlapping streams, exceptions, cancellation and changing chunk sizes.
+
+### Upgrading from alpha 3
+
+The CLI and dependency ranges are unchanged. Install the wheel for your interpreter into a fresh environment with your app dependencies, run `python -m pip check`, and verify normal and streaming requests on a separate port. A long-lived HTTP stream can keep its worker on ordinary task scheduling even when it is quiet. Check your app’s latency under representative load before routing traffic. Keep the previous environment available for [rollback](docs/operations.md).
+
+Throughput did not improve uniformly. At 64 clients the alpha 4 candidate had lower median p99 than alpha 3 on both hosts, but throughput fell 0.35% on the GitHub runner and 3.84% locally.
+
 ## 0.1.0a3
 
 [Release assets](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a3) · [Scheduling PR](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) · [Benchmarks and losses](bench/scheduling/RESULTS.md)

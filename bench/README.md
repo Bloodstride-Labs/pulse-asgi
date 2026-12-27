@@ -1,6 +1,6 @@
 # Loopback measurements
 
-[FastAPI mixed traffic at 64 clients](mixed64/RESULTS.md) compares the candidate in [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) with both published controls, Uvicorn, Granian and Hypercorn. The [methods](mixed64/README.md) describe why the two hosts are reported separately.
+[FastAPI mixed traffic at 64 clients](mixed64/RESULTS.md) compares the alpha 4 implementation in [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8) with both published controls, Uvicorn, Granian and Hypercorn. The [methods](mixed64/README.md) describe why the two hosts are reported separately.
 
 [Delayed I/O and FastAPI mixed traffic](scheduling/RESULTS.md) compares the alpha 3 implementation in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) with the released alpha 2 wheel and the three external servers. See [the study design](scheduling/README.md) for separate machine results, repeated rounds and the strict comparison rule.
 
@@ -24,7 +24,7 @@ gcc -Wall -O2 -shared -fPIC $(python3-config --includes) bridge.c .work/libpulse
 python -m bench.run --out .work/replay
 ```
 
-Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.latency_report`.
+Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files and regenerate the historical table. The benchmark refuses to overwrite an existing output directory. The report uses measured points and does no interpolation. The current website data comes from `python -m bench.mixed64_report`.
 
 ## Experimental design
 

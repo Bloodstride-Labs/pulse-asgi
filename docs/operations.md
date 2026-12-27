@@ -36,7 +36,11 @@ Point DNS at the proxy and configure the required ports and certificate storage.
 
 Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
 
-## Scheduling in 0.1.0a3
+## Scheduling in 0.1.0a4
+
+When an HTTP response has more body events pending, the worker queues new requests normally so existing stream continuations can progress. The last stream finishing, failing or being cancelled restores eligibility for immediate starts. This applies across the worker, including when a long-lived stream is idle. Measure mixed traffic before rollout if your application uses long-lived streams.
+
+### Immediate starts introduced in alpha 3
 
 Eligible HTTP applications start immediately in a separate task. Code before the first suspension can delay other work on the same worker. Keep synchronous blocking calls out of the event loop. Pulse respects custom task factories and processes pipelined requests in order. Reused connections recheck idle and request deadlines on wakeup so an older timeout cannot cancel the next request.
 

@@ -2,6 +2,8 @@
 
 [Results and losses](RESULTS.md) · [All load points](points.csv) · [Issue #7](https://github.com/Bloodstride-Labs/pulse-asgi/issues/7) · [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8)
 
+This is the alpha 4 study. The measured wheel used version 0.1.0a4.dev0 with the same server sources as 0.1.0a4. The release replay checks for the release version. For the original driver and development metadata, use [the measured revision](https://github.com/Bloodstride-Labs/pulse-asgi/tree/4e844b64535885d0656bc0c0541cc39fa382701e).
+
 ## The question
 
 In the [prior three-round study](../scheduling/RESULTS.md), FastAPI mixed throughput at 64 clients was 7,444 valid responses/s at 24.664 ms p99 on alpha 2 and 6,552 at 25.896 ms on the alpha 3 implementation. A follow-up on another runner ranked the implementations differently. Neither historical rate is a fixed target on different hardware.
