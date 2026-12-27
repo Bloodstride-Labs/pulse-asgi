@@ -4,6 +4,8 @@
 
 The measured source is commit `4ffdb1c199d5d0d15af12b833c364159ef00453b`. The release later changed shutdown, idle handling, version validation and bridge error checks. It builds for a generic CPU. Do not attribute these exact measurements to a different binary.
 
+A [second comparison with the packaged server](matched/README.md) adjusted concurrency to target 20 ms p99. See the [validation record](verification.md) for CI and soak evidence.
+
 ## Reproduce
 
 In a fresh clone check out the measured commit and use CPython 3.12.16 on Linux x86-64. Use the pinned compiler from the release maintenance guide and Clang 19. In a virtual environment install the pinned benchmark requirements. The recorded build used Blood’s default host CPU and GCC 12 with the following commands.

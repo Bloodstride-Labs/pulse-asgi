@@ -6,7 +6,7 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 **Experimental alpha.** Linux x86-64, GIL-enabled CPython. The Blood compiler is pre-alpha. This release has no independent security audit or long-duration production validation.
 
-[Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmark results](bench/results/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
+[Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
 ## Install
 
@@ -51,6 +51,8 @@ Start with `pulse-asgi main:app --workers 2 --limit 128` behind a TLS reverse pr
 ## Performance
 
 The [recorded comparison](bench/README.md) covered 200 points and 653,035 validated HTTP responses. Pulse trailed the fastest qualifying server in all ten comparisons under a shared 30 ms p99 budget. See [raw data and resource measurements](bench/results/) for observed latencies, CPU, RSS and startup. The benchmark revision and the later packaging changes are documented separately.
+
+A [second run](bench/matched/README.md) adjusted client concurrency for each workload to target 20 ms p99. The table marks misses and links to the original samples.
 
 ## Development
 

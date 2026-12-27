@@ -30,6 +30,12 @@ jobs:
         run: |
           blood check
           blood lint
+      - name: Verify benchmark tables from raw requests
+        if: matrix.python == '3.12'
+        run: |
+          python -m bench.report
+          python -m bench.match_report
+          git diff --exit-code -- bench/results/README.md bench/matched/README.md site/results.json
       - name: Package
         run: |
           python -m pip install build twine setuptools auditwheel patchelf -r bench/requirements.txt
