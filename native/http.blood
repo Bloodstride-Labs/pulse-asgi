@@ -21,6 +21,20 @@ priv fn fail_input(s: u64, status: i64) needs { Py } {
     let _ = invalid(c"invalid request")
 }
 
+// The parser already gives us bytes. Classify a normalized name with one
+// borrowed span instead of repeated Python comparisons for unrelated fields.
+priv fn input_key(k: [u8]) -> i64 {
+    match k.len() {
+        4 => { if std.bytes.cmp(k, b"host") is .Equal { return 1 } },
+        6 => { if std.bytes.cmp(k, b"expect") is .Equal { return 2 } },
+        7 => { if std.bytes.cmp(k, b"upgrade") is .Equal { return 3 } },
+        14 => { if std.bytes.cmp(k, b"content-length") is .Equal { return 4 } },
+        17 => { if std.bytes.cmp(k, b"transfer-encoding") is .Equal { return 5 } },
+        _ => {}
+    }
+    0
+}
+
 priv fn header(s: u64, name: u64, value: u64) needs { Py } {
     let x = get(s, c"parsing")
     let fields = get(x, c"headers")
@@ -33,14 +47,15 @@ priv fn header(s: u64, name: u64, value: u64) needs { Py } {
     // Trailers don't mutate the header list already visible to the application.
     if flag(x, c"parsed") { return }
     let key = run(name, c"lower")
-    if eq(key, Py.bytes(c"host")) {
+    let tag = Py.visit(key, input_key)
+    if tag == 1 {
         if flag(x, c"host") || Py.size(value) == 0 {
             fail_input(s, 400)
             return
         }
         set(x, c"host", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"content-length")) {
+    if tag == 4 {
         let n = Py.visit(run(value, c"strip"), decimal)
         if n < 0 || n > Py.integer(get(get(s, c"worker"), c"max_body")) {
             fail_input(s, 413)
@@ -48,17 +63,17 @@ priv fn header(s: u64, name: u64, value: u64) needs { Py } {
         }
         set(x, c"length", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"transfer-encoding")) {
+    if tag == 5 {
         if !eq(run(run(value, c"strip"), c"lower"), Py.bytes(c"chunked")) {
             fail_input(s, 400)
             return
         }
         set(x, c"transfer", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"expect")) && eq(run(value, c"lower"), Py.bytes(c"100-continue")) {
+    if tag == 2 && eq(run(value, c"lower"), Py.bytes(c"100-continue")) {
         set(x, c"expect", Py.yes(1))
     }
-    if eq(key, Py.bytes(c"upgrade")) && eq(run(value, c"lower"), Py.bytes(c"websocket")) {
+    if tag == 3 && eq(run(value, c"lower"), Py.bytes(c"websocket")) {
         set(x, c"upgrade", Py.yes(1))
     }
     append(fields, Py.pair(key, value))
@@ -168,26 +183,31 @@ priv fn launch(s: u64) needs { Py } {
         return
     }
     let target = get(x, c"target")
-    let parts = send_to(target, c"partition", Py.bytes(c"?"))
-    let raw = Py.arg(parts, 0)
-    let state = run(get(w, c"state"), c"copy")
+    let raw = target
+    let query = Py.bytes(c"")
+    if Py.contains(target, Py.bytes(c"?")) == 1 {
+        let parts = send_to(target, c"partition", Py.bytes(c"?"))
+        raw = Py.arg(parts, 0)
+        query = Py.arg(parts, 2)
+    }
+    // Only immutable metadata is shared. The app may mutate its ASGI
+    // versions dictionary, request headers and shallow copy of lifespan state.
+    let spec = Py.copy_dict(get(s, c"base"))
+    set(spec, c"asgi", Py.copy_dict(get(spec, c"asgi")))
+    set(spec, c"state", Py.copy_dict(get(w, c"state")))
     let upgrade = flag(x, c"upgrade")
-    let spec = if upgrade { make_scope(c"websocket", state) } else { make_scope(c"http", state) }
     let path = if Py.contains(raw, Py.bytes(c"%")) == 1 || Py.truth(run(raw, c"isascii")) == 0 {
         one(symbol(c"urllib.parse", c"unquote"), raw)
     } else { run(raw, c"decode") }
     set(spec, c"path", path)
     set(spec, c"raw_path", raw)
-    set(spec, c"query_string", Py.arg(parts, 2))
-    set(spec, c"root_path", Py.text(c""))
+    set(spec, c"query_string", query)
     set(spec, c"headers", get(x, c"headers"))
     set(spec, c"http_version", get(x, c"version"))
-    set(spec, c"client", get(s, c"client"))
-    set(spec, c"server", get(s, c"server"))
     if upgrade {
+        set(spec, c"type", Py.text(c"websocket"))
         upgrade_ws(s, spec, get(x, c"headers"), target)
     } else {
-        set(spec, c"scheme", Py.text(c"http"))
         let method = get(x, c"method")
         set(spec, c"method", run(method, c"decode"))
         if eq(method, Py.bytes(c"HEAD")) { set(x, c"head", Py.yes(1)) }
@@ -240,7 +260,7 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
             if flag(s, c"idle") { timer(s, c"reader", 7, get(w, c"read_timeout")) }
         } else {
             set(s, c"head_bytes", Py.num(0))
-            timer(s, c"reader", 0, 0)
+            if flag(s, c"reader") { timer(s, c"reader", 0, 0) }
         }
     }
     set(s, c"idle", Py.yes(0))

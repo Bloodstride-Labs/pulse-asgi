@@ -12,6 +12,9 @@ extern service Py {
     fn format(pattern: u64, value: u64) -> u64 = "py_format"
     fn bytes(s: std.ffi.CStr) -> u64 = "py_bytes"
     fn dict() -> u64 = "py_dict"
+    fn copy_dict(d: u64) -> u64 = "py_copy"
+    fn less(a: u64, b: u64) -> i32 = "py_lt"
+    fn method(o: u64, k: std.ffi.CStr, a: u64) -> u64 = "py_method"
     fn list() -> u64 = "py_list"
     fn append(a: u64, item: u64) = "py_append"
     fn pair(a: u64, b: u64) -> u64 = "py_pair"
@@ -47,8 +50,8 @@ priv fn kind(o: u64, cls: u64) -> bool needs { Py } { Py.instance(o, cls) == 1 }
 priv fn call(f: u64) -> u64 needs { Py } { Py.call(f, 0, 0, 0, 0) }
 priv fn one(f: u64, a: u64) -> u64 needs { Py } { Py.call(f, a, 0, 0, 0) }
 priv fn two(f: u64, a: u64, b: u64) -> u64 needs { Py } { Py.call(f, a, b, 0, 0) }
-priv fn run(o: u64, k: std.ffi.CStr) -> u64 needs { Py } { call(Py.attr(o, k)) }
-priv fn send_to(o: u64, k: std.ffi.CStr, a: u64) -> u64 needs { Py } { one(Py.attr(o, k), a) }
+priv fn run(o: u64, k: std.ffi.CStr) -> u64 needs { Py } { Py.method(o, k, 0) }
+priv fn send_to(o: u64, k: std.ffi.CStr, a: u64) -> u64 needs { Py } { Py.method(o, k, a) }
 priv fn field(d: u64, k: std.ffi.CStr, fallback: u64) -> u64 needs { Py } {
     let v = get(d, k)
     if v == Py.nil() { fallback } else { v }

@@ -8,6 +8,10 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
+## Scheduling candidate
+
+The development build in [PR #5](https://github.com/Bloodstride-Labs/pulse-asgi/pull/5) changes how workers start application tasks and recheck deadlines. The [scheduling study](bench/scheduling/RESULTS.md) covers both delayed routes and FastAPI mixed traffic, including repeated rounds, misses and regressions. Use the [source build instructions](MAINTAINING.md) to test this branch. The downloads below remain the published alpha 2 release.
+
 ## Install 0.1.0a2
 
 [Alpha 2](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a2) includes [PR #1](https://github.com/Bloodstride-Labs/pulse-asgi/pull/1). Blood now frames responses, combines headers with the first small body chunk and allocates receive queues only when needed. Workers use httptools and uvloop. See the [benchmark comparison](#performance) and [upgrade notes](CHANGELOG.md).

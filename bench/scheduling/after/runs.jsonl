@@ -1,0 +1,3 @@
+{"case": "delay", "concurrency": 32, "seconds": 3.0124208759989415, "success": 6956, "errors": 0, "rps": 2309.1062923580816, "p99_ms": 22.336, "cpu_pct": 76.01859415612431, "rss_mib": 57.49609375, "app": "star"}
+{"case": "delay", "concurrency": 32, "seconds": 3.013561274001404, "success": 6048, "errors": 0, "rps": 2006.9278339144141, "p99_ms": 29.931, "cpu_pct": 99.54999176162768, "rss_mib": 57.5546875, "app": "fast"}
+{"case": "mixed", "concurrency": 32, "seconds": 3.0207042139991245, "success": 4815, "errors": 0, "rps": 1593.9991667126517, "p99_ms": 63.919, "cpu_pct": 98.983541193579, "rss_mib": 58.2109375, "app": "fast"}

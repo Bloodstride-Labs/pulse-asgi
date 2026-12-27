@@ -1,18 +1,17 @@
 namespace pulse
 
 @export("pulse_dispatch")
-pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
-    let s = Py.arg(args, 1)
+pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs { Py } {
     if op == 90 {
-        let pc = Py.integer(Py.arg(args, 2))
+        let pc = Py.integer(arg)
         if pc == 0 { return Py.step(1, one(s, Py.num(42))) }
-        if Py.arg(args, 4) != Py.nil() { Py.raise_error(Py.arg(args, 4)) }
-        return done(Py.arg(args, 3))
+        if error != Py.nil() { Py.raise_error(error) }
+        return done(value)
     }
     if op == 20 || op == 21 || op == 30 || op == 10 || op == 11 {
-        let pc = Py.integer(Py.arg(args, 2))
-        let v = Py.arg(args, 3)
-        let err = Py.arg(args, 4)
+        let pc = Py.integer(arg)
+        let v = value
+        let err = error
         if op == 20 { return worker(s, pc, v, err) }
         if op == 30 { return supervise(s, pc, err) }
         if err != Py.nil() {
@@ -24,15 +23,15 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
         return deliver(s, pc, v)
     }
     if op == 12 {
-        completed(s, Py.arg(args, 2))
+        completed(s, arg)
         return 0
     }
     if op == 22 {
-        life_done(s, Py.arg(args, 2))
+        life_done(s, arg)
         return 0
     }
     if op == 99 {
-        let e = Py.arg(args, 2)
+        let e = arg
         let conn = field(s, c"connection", s)
         if flag(conn, c"transport") {
             if kind(e, http(c"RemoteProtocolError")) {
@@ -45,8 +44,8 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
         return 0
     }
     match op {
-        1 => connected(s, Py.arg(args, 2)),
-        2 => incoming(s, Py.arg(args, 2)),
+        1 => connected(s, arg),
+        2 => incoming(s, arg),
         3 => lost(s),
         4 => {
             set(s, c"blocked", Py.yes(1))
@@ -67,12 +66,13 @@ pub fn dispatch(op: i64, args: u64) -> u64 needs { Py } {
             }
         },
         8 => { if !flag(s, c"closed") && !flag(s, c"paused") { ws_pump(s) } },
-        40 => url_part(s, Py.arg(args, 2)),
-        41 => header(s, Py.arg(args, 2), Py.arg(args, 3)),
+        40 => url_part(s, arg),
+        41 => header(s, arg, value),
         42 => headers_complete(s),
-        43 => body_part(s, Py.arg(args, 2)),
+        43 => body_part(s, arg),
         44 => parsed(s),
-        9 => reject(s, 504),
+        9 => wake(s, c"deadline", c"request_due", 9),
+        14 => wake(s, c"idle_handle", c"idle_due", 14),
         13 => { let _ = run(get(s, c"transport"), c"abort") },
         _ => { return invalid(c"unknown callback") }
     }

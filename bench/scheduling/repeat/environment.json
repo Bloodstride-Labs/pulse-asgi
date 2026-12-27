@@ -1,0 +1,201 @@
+{
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "server_cpu": 0,
+  "client_cpus": [
+    1,
+    2,
+    3
+  ],
+  "cpu": "model name\t: Intel(R) Xeon(R) 6975P-C",
+  "commit": "f4527ce00bb5a798489aabbddad478f3ebfb3a5a",
+  "run": "52095578624",
+  "commands": {
+    "pulse": "pulse_asgi {app} --port 18571 --workers 1 --log-level warning --keep-alive 5",
+    "uvicorn": "uvicorn {app} --port 18571 --workers 1 --log-level warning --no-access-log --timeout-keep-alive 5",
+    "granian": "granian --interface asgi --http 1 --http1-keep-alive --workers 1 --log-level warning --port 18571 {app}",
+    "hypercorn": "hypercorn --bind 127.0.0.1:18571 --workers 1 --log-level warning --keep-alive 5 {app}"
+  },
+  "versions": {
+    "uvicorn": "0.58.0",
+    "granian": "2.8.10",
+    "hypercorn": "0.18.0",
+    "httptools": "0.9.0",
+    "uvloop": "0.24.0",
+    "h11": "0.16.0",
+    "wsproto": "1.3.2",
+    "fastapi": "0.168.5",
+    "starlette": "1.11.2",
+    "aiohttp": "3.14.5",
+    "psutil": "7.2.2"
+  },
+  "wheels": {
+    "alpha2": {
+      "version": "0.1.0a2",
+      "binary_sha256": "a07d4bbde4083db1c45c8465592eb0024e3889b9a26400951453e88a3bcaa7b2"
+    },
+    "pulse": {
+      "version": "0.1.0a3.dev0",
+      "binary_sha256": "44aad5646d6cb4019a30e3a5c16bdfe7b16ec7a4620b29b6c76d1a0635cd0df9"
+    }
+  },
+  "schedule": [
+    [
+      0,
+      "alpha2",
+      "star"
+    ],
+    [
+      0,
+      "alpha2",
+      "fast"
+    ],
+    [
+      0,
+      "uvicorn",
+      "star"
+    ],
+    [
+      0,
+      "uvicorn",
+      "fast"
+    ],
+    [
+      0,
+      "pulse",
+      "star"
+    ],
+    [
+      0,
+      "pulse",
+      "fast"
+    ],
+    [
+      0,
+      "granian",
+      "star"
+    ],
+    [
+      0,
+      "granian",
+      "fast"
+    ],
+    [
+      0,
+      "hypercorn",
+      "star"
+    ],
+    [
+      0,
+      "hypercorn",
+      "fast"
+    ],
+    [
+      1,
+      "pulse",
+      "fast"
+    ],
+    [
+      1,
+      "pulse",
+      "star"
+    ],
+    [
+      1,
+      "granian",
+      "fast"
+    ],
+    [
+      1,
+      "granian",
+      "star"
+    ],
+    [
+      1,
+      "hypercorn",
+      "fast"
+    ],
+    [
+      1,
+      "hypercorn",
+      "star"
+    ],
+    [
+      1,
+      "alpha2",
+      "fast"
+    ],
+    [
+      1,
+      "alpha2",
+      "star"
+    ],
+    [
+      1,
+      "uvicorn",
+      "fast"
+    ],
+    [
+      1,
+      "uvicorn",
+      "star"
+    ],
+    [
+      2,
+      "hypercorn",
+      "star"
+    ],
+    [
+      2,
+      "hypercorn",
+      "fast"
+    ],
+    [
+      2,
+      "alpha2",
+      "star"
+    ],
+    [
+      2,
+      "alpha2",
+      "fast"
+    ],
+    [
+      2,
+      "uvicorn",
+      "star"
+    ],
+    [
+      2,
+      "uvicorn",
+      "fast"
+    ],
+    [
+      2,
+      "pulse",
+      "star"
+    ],
+    [
+      2,
+      "pulse",
+      "fast"
+    ],
+    [
+      2,
+      "granian",
+      "star"
+    ],
+    [
+      2,
+      "granian",
+      "fast"
+    ]
+  ],
+  "seconds": 2,
+  "levels": [
+    16,
+    32,
+    64
+  ],
+  "warmup_seconds": 0.75
+}

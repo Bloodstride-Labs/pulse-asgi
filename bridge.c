@@ -3,7 +3,7 @@
 #include <Python.h>
 #include <stdint.h>
 
-extern uint64_t pulse_dispatch(int64_t, uint64_t);
+extern uint64_t pulse_dispatch(int64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern int blood_last_trap_code(void);
 
 // Every handle is valid until this entry returns. Each nested call owns its
@@ -124,6 +124,16 @@ Obj py_attr(Obj o, const char *s) {
     GUARD;
     return keep(PyObject_GetAttr(o,key));
 }
+// Call through the method descriptor without allocating a bound method.
+Obj py_method(Obj obj, const char *s, Obj arg) {
+    GUARD;
+    Obj name = literal(s,0);
+    GUARD;
+    return keep(arg ? PyObject_CallMethodOneArg(obj,name,arg)
+                    : PyObject_CallMethodNoArgs(obj,name));
+}
+Obj py_copy(Obj d) { GUARD; return keep(PyDict_Copy(d)); }
+int py_lt(Obj a, Obj b) { return !PyErr_Occurred() && PyObject_RichCompareBool(a,b,Py_LT)>0; }
 Obj py_kw(Obj f, Obj kw) {
     GUARD;
     Obj a = keep(PyTuple_New(0));
@@ -146,9 +156,9 @@ void py_raise(Obj e) {
     }
 }
 
-static Obj dispatch(Obj self, Obj args) {
-    if (PyTuple_GET_SIZE(args)<1) return PyErr_Format(PyExc_TypeError,"missing operation");
-    long op = PyLong_AsLong(PyTuple_GET_ITEM(args,0));
+static Obj dispatch(Obj self, Obj const *args, Py_ssize_t n) {
+    if (n<2 || n>5) return PyErr_Format(PyExc_TypeError,"expected operation, state and up to three arguments");
+    long op = PyLong_AsLong(args[0]);
     if (PyErr_Occurred()) return NULL;
     Frame local, *outer = frame;
     local.cache = PyModule_GetState(self);
@@ -156,7 +166,10 @@ static Obj dispatch(Obj self, Obj args) {
     local.len = 0;
     local.cap = sizeof(local.small)/sizeof(*local.small);
     frame = &local;
-    Obj ret = (Obj)(uintptr_t)pulse_dispatch(op,(uintptr_t)args);
+    // CPython owns these borrowed vectorcall arguments until dispatch returns.
+    Obj ret = (Obj)(uintptr_t)pulse_dispatch(op, (uintptr_t)args[1],
+        (uintptr_t)(n>2 ? args[2] : Py_None), (uintptr_t)(n>3 ? args[3] : Py_None),
+        (uintptr_t)(n>4 ? args[4] : Py_None));
     int trap = blood_last_trap_code();
     if (trap) PyErr_Format(PyExc_RuntimeError,"Blood trap %d",trap);
     Obj result = PyErr_Occurred() ? NULL : Py_NewRef(ret ? ret : Py_None);
@@ -166,7 +179,7 @@ static Obj dispatch(Obj self, Obj args) {
     return result;
 }
 static PyMethodDef methods[] = {
-    {"dispatch",dispatch,METH_VARARGS,"Invoke a Blood callback."},
+    {"dispatch",(PyCFunction)(void (*)(void))dispatch,METH_FASTCALL,"Invoke a Blood callback."},
     {NULL,NULL,0,NULL}
 };
 static void free_literals(void *m) {

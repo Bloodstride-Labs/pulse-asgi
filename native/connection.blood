@@ -11,11 +11,40 @@ priv fn timer(s: u64, key: std.ffi.CStr, op: i64, duration: u64) needs { Py } {
     }
 }
 
+// A single live handle per fixed-duration timeout. Successive requests
+// only move its deadline later. Recheck the absolute deadline when it wakes.
+// Partial reads and blocked writes use independent, resettable timers.
+priv fn schedule(s: u64, slot: std.ffi.CStr, due: u64, op: i64) needs { Py } {
+    let w = get(s, c"worker")
+    set(s, slot, two(get(w, c"call_at"), due, callback(op, s)))
+}
+
+priv fn extend(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64, duration: u64) needs { Py } {
+    let due = Py.add(call(get(get(s, c"worker"), c"clock")), duration)
+    set(s, target, due)
+    if get(s, slot) == Py.nil() { schedule(s, slot, due, op) }
+}
+
+priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { Py } {
+    set(s, slot, Py.nil())
+    if flag(s, c"closed") { return }
+    if op == 14 && !flag(s, c"idle") { return }
+    if op == 9 && !flag(get(s, c"exchange"), c"task") { return }
+    let due = get(s, target)
+    let now = call(get(get(s, c"worker"), c"clock"))
+    if Py.less(now, due) == 1 {
+        schedule(s, slot, due, op)
+    } else {
+        if op == 14 { close(s) } else { reject(s, 504) }
+    }
+}
+
 priv fn close(s: u64) needs { Py } {
     if !flag(s, c"closed") {
         set(s, c"closed", Py.yes(1))
         timer(s, c"reader", 0, 0)
         timer(s, c"deadline", 0, 0)
+        timer(s, c"idle_handle", 0, 0)
         let _ = run(get(s, c"transport"), c"close")
     }
 }
@@ -57,6 +86,12 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
     set(s, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
     set(s, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
+    let base = make_scope(c"http", Py.nil())
+    set(base, c"client", get(s, c"client"))
+    set(base, c"server", get(s, c"server"))
+    set(base, c"root_path", Py.text(c""))
+    set(base, c"scheme", Py.text(c"http"))
+    set(s, c"base", base)
     set(s, c"pipeline", Py.list())
     set(s, c"http", one(symbol(c"httptools", c"HttpRequestParser"), one(binding(c"ParserCallbacks"), s)))
     timer(s, c"reader", 7, get(w, c"read_timeout"))
@@ -87,6 +122,7 @@ priv fn lost(s: u64) needs { Py } {
     set(s, c"closed", Py.yes(1))
     timer(s, c"reader", 0, 0)
     timer(s, c"deadline", 0, 0)
+    timer(s, c"idle_handle", 0, 0)
     timer(s, c"drain", 0, 0)
     if flag(s, c"ready") { let _ = run(get(s, c"ready"), c"set") }
     let x = get(s, c"exchange")
@@ -125,11 +161,25 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
         set(x, c"ws", Py.yes(1))
         queue_event(x, event(c"websocket.connect"))
     }
-    let task = invoke(w, spec, routine(10, x), routine(11, x))
+    extend(s, c"deadline", c"request_due", 9, get(w, c"request_timeout"))
+    let reactor = get(w, c"loop")
+    let factory = get(w, c"partial")
+    let drive = get(w, c"drive")
+    let recv = Py.call(factory, drive, Py.num(10), x, 0)
+    let send = Py.call(factory, drive, Py.num(11), x, 0)
+    let co = Py.call(get(w, c"invoke"), get(w, c"app"), spec, recv, send)
+    // Start in an isolated Task, after the parser has returned. The app
+    // runs to its first await without an extra event-loop turn. Preserve
+    // custom task factories and avoid recursion on pipelined requests.
+    let immediate = !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
+    let task = if immediate { two(get(w, c"eager"), reactor, co) } else { new_task(w, co) }
     set(x, c"task", task)
+    if immediate && Py.truth(run(task, c"done")) == 1 {
+        completed(x, task)
+        return
+    }
     let _ = send_to(get(w, c"tasks"), c"add", task)
     let _ = send_to(task, c"add_done_callback", callback(12, x))
-    timer(s, c"deadline", 9, get(w, c"request_timeout"))
 }
 
 priv fn completed(x: u64, task: u64) needs { Py } {
@@ -145,7 +195,6 @@ priv fn completed(x: u64, task: u64) needs { Py } {
         let _ = Py.call(Py.attr(binding(c"logger"), c"info"), Py.text(c"%s %r %s"), field(spec, c"method", Py.text(c"WS")), get(spec, c"path"), field(x, c"status", Py.text(c"-")))
     }
     if flag(s, c"closed") { return }
-    timer(s, c"deadline", 0, 0)
     if cancelled || err != Py.nil() || !flag(x, c"finished") {
         reject(s, 500)
         return
@@ -161,10 +210,12 @@ priv fn completed(x: u64, task: u64) needs { Py } {
         launch(s)
     } else {
         set(s, c"exchange", Py.dict())
-        let partial = get(s, c"parsing") != Py.nil()
-        let duration = if partial { get(w, c"read_timeout") } else { get(w, c"keep_alive") }
-        set(s, c"idle", Py.yes(1))
-        timer(s, c"reader", 7, duration)
+        if get(s, c"parsing") != Py.nil() {
+            timer(s, c"reader", 7, get(w, c"read_timeout"))
+        } else {
+            set(s, c"idle", Py.yes(1))
+            extend(s, c"idle_handle", c"idle_due", 14, get(w, c"keep_alive"))
+        }
         resume(s)
     }
 }

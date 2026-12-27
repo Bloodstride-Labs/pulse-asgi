@@ -54,6 +54,12 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
     if pc == 0 {
         let reactor = call(aio(c"get_running_loop"))
         set(w, c"loop", reactor)
+        set(w, c"clock", Py.attr(reactor, c"time"))
+        set(w, c"call_at", Py.attr(reactor, c"call_at"))
+        set(w, c"eager", aio(c"eager_task_factory"))
+        set(w, c"invoke", binding(c"_invoke"))
+        set(w, c"drive", binding(c"_drive"))
+        set(w, c"partial", symbol(c"functools", c"partial"))
         set(w, c"active", Py.dict())
         set(w, c"tasks", call(builtin(c"set")))
         set(w, c"stop", call(aio(c"Event")))

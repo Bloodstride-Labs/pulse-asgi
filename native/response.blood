@@ -3,11 +3,19 @@ namespace pulse
 // A single pass over each borrowed field. No untrusted value enters a format string.
 priv fn field_name(bytes: [u8]) -> i64 {
     if bytes.len() == 0 { return 0 }
+    let mixed_case = false
     for b in bytes {
+        if b >= 65 && b <= 90 { mixed_case = true }
         if (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) { continue }
         if b == 33 || (b >= 35 && b <= 39) || b == 42 || b == 43 || b == 45 || b == 46 || b == 94 || b == 95 || b == 96 || b == 124 || b == 126 { continue }
         return 0
     }
+    // Classify framing fields while the name is borrowed. Mixed case
+    // needs one folded comparison, preserving the original wire casing.
+    if mixed_case { return -2 }
+    if bytes.len() == 10 && std.bytes.cmp(bytes, b"connection") is .Equal { return 2 }
+    if bytes.len() == 14 && std.bytes.cmp(bytes, b"content-length") is .Equal { return 3 }
+    if bytes.len() == 17 && std.bytes.cmp(bytes, b"transfer-encoding") is .Equal { return 4 }
     1
 }
 
@@ -52,13 +60,14 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
         let item = Py.arg(headers, i)
         let name = Py.arg(item, 0)
         let v = Py.arg(item, 1)
-        if Py.visit(name, field_name) != 1 || Py.visit(v, field_value) != 1 {
+        let tag = Py.visit(name, field_name)
+        if tag == -2 { tag = Py.visit(run(name, c"lower"), field_name) }
+        if tag < 1 || Py.visit(v, field_value) != 1 {
             let _ = invalid(c"invalid HTTP response field")
             return
         }
-        let key = run(name, c"lower")
-        if eq(key, Py.bytes(c"transfer-encoding")) { continue }
-        if eq(key, Py.bytes(c"content-length")) {
+        if tag == 4 { continue }
+        if tag == 3 {
             if length >= 0 || code == 204 {
                 let _ = invalid(c"duplicate or prohibited content-length")
                 return
@@ -69,7 +78,7 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
                 return
             }
         }
-        if eq(key, Py.bytes(c"connection")) {
+        if tag == 2 {
             if Py.contains(run(v, c"lower"), Py.bytes(c"close")) == 1 { close_after = true }
             continue
         }
