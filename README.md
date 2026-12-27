@@ -10,6 +10,12 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
+## Development build
+
+[PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12) tests bounded buffering for small, intermediate HTTP chunks. The shared-flush build served more FastAPI mixed requests per second at lower median p99 than alpha 3, Uvicorn and Granian on both hosts at 64 clients. It met that rule in four of six hosted rounds and five of six local rounds. Local p99 was worse than alpha 4. [Full data, losses and exclusions](bench/joint64/RESULTS.md) · [Reproduction steps](bench/joint64/README.md)
+
+This branch changes the timing of intermediate chunks. Use `--unbuffered` for direct writes. The published alpha 4 wheel below does not include this change.
+
 ## Install 0.1.0a4
 
 [Alpha 4](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a4) includes [PR #8](https://github.com/Bloodstride-Labs/pulse-asgi/pull/8). While a worker has an open HTTP response stream, it queues new application tasks so existing streams can make progress. Blood reuses the last chunk-size line within a response and writes each payload immediately. See [performance](#performance) and [upgrade notes](CHANGELOG.md).

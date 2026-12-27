@@ -36,6 +36,12 @@ Point DNS at the proxy and configure the required ports and certificate storage.
 
 Pulse exposes the immediate peer and the local HTTP or WS scheme. It does not interpret forwarded headers. For public URL generation, use application middleware configured for known proxy addresses only. Never trust arbitrary client-supplied forwarding headers. Run any public-facing canary behind independent rate and memory controls.
 
+## Development branch · HTTP send buffering
+
+Small intermediate chunks in HTTP/1.1 chunked responses can be combined in the server’s send buffer. The first block goes directly to the transport. The worker schedules a flush after 2 ms and never extends that deadline on later sends. Actual client delivery can be later when the loop is busy. Each connection owns its own bytes. The worker shares only the flush callback. Final blocks, direct writes and pressure drain queued bytes early.
+
+Only immutable byte blocks of 4 KiB or less can be queued. The buffer drains at 12 KiB of framed data or 32 chunks, with at most one extra frame above the byte threshold. Flow control and write timeouts still apply at the transport. For server-sent events or other interactive apps that depend on intermediate arrival times, measure the tradeoff and use `--unbuffered` to request direct writes. WebSocket frames and fixed-length responses do not use this buffer.
+
 ## Scheduling in 0.1.0a4
 
 When an HTTP response has more body events pending, the worker queues new requests normally so existing stream continuations can progress. The last stream finishing, failing or being cancelled restores eligibility for immediate starts. This applies across the worker, including when a long-lived stream is idle. Measure mixed traffic before rollout if your application uses long-lived streams.

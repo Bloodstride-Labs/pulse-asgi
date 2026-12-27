@@ -1,0 +1,45 @@
+name: Shared flush ASGI comparison
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Isolate the compiled candidate and verified controls
+        run: |
+          sh scripts/toolchain.sh
+          export PATH="$PWD/.work/blood:$PATH"
+          python -m pip install build auditwheel patchelf -r bench/requirements.txt
+          python -m build --wheel
+          auditwheel repair dist/*.whl -w wheelhouse
+          mkdir -p .work/trial/bench
+          cp bench/{__init__,apps,run,mixed64,joint64}.py .work/trial/bench/
+          python -m pip install --target .work/trial/candidate --no-deps wheelhouse/*.whl
+          cd .work/trial
+          for version in a3 a4; do
+            file=pulse_asgi-0.1.0$version-cp312-cp312-manylinux_2_34_x86_64.whl
+            curl -fsSL --retry 3 "https://github.com/Bloodstride-Labs/pulse-asgi/releases/download/v0.1.0$version/$file" -o "$file"
+            if [ "$version" = a3 ]; then
+              expected=9b446fbcfea758a9fa9f946ea8712f99e932a7a3e06e30b2cc5b3a9b0fd1bb7f
+            else
+              expected=2921cb9ad898d70dd37732106ae70b14de8bb620eb84464a8323b872458ad4f2
+            fi
+            echo "$expected  $file" | sha256sum -c -
+            python -m pip install --target "$version" --no-deps "$file"
+          done
+      - name: Run six balanced rounds
+        working-directory: .work/trial
+        run: python -m bench.joint64 hosted
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: joint64
+          path: .work/trial/hosted/
+          if-no-files-found: warn

@@ -16,18 +16,17 @@ LEVELS = (64,16,32)
 CASES = ("json","upload","stream","delay")
 
 
-def load(name):
-    d = ROOT/name
+def load(name, root=ROOT, order=ORDER, wheels=("0.1.0a4.dev0","0.1.0a2","0.1.0a3")):
+    d = root/name
     meta = json.loads((d/"environment.json").read_text())
     rows = [json.loads(s) for s in (d/"points.jsonl").read_text().splitlines()]
     schedule = meta["schedule"]
     require(meta["server_cpu"] not in meta["client_cpus"] and meta["client_cpus"],name)
-    require([meta["wheels"][s]["version"] for s in ORDER[:3]]==
-            ["0.1.0a4.dev0","0.1.0a2","0.1.0a3"],"wheel version")
+    require(tuple(meta["wheels"][s]["version"] for s in order[:3])==wheels,"wheel version")
     if name!="confirm":
-        require([meta["versions"][s] for s in ORDER[3:]]==
+        require([meta["versions"][s] for s in order[3:]]==
                 ["0.58.0","2.8.10","0.18.0"],"baseline version")
-    servers = ORDER[:3] if name=="confirm" else ORDER
+    servers = order[:3] if name=="confirm" else order
     require(all(set(s)==set(servers) and len(s)==len(servers) for s in schedule),"server set")
     if name=="confirm":
         require(len(schedule)==len({tuple(entry) for entry in schedule})==6,"incomplete permutation")

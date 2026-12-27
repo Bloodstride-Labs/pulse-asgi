@@ -100,6 +100,7 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
     } else {
         if length < 0 && !flag(x, c"legacy") {
             set(x, c"chunked", Py.yes(1))
+            if !flag(get(s, c"worker"), c"unbuffered") { set(x, c"buffer_output", Py.yes(1)) }
             append(parts, Py.bytes(c"transfer-encoding: chunked\r\n"))
         }
     }
@@ -119,8 +120,7 @@ priv fn end_stream(w: u64, x: u64) needs { Py } {
     set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) - 1))
 }
 
-// Reuse only the most recent size line within this exchange. Never
-// retain payload data or defer a write past the application's send.
+// Reuse only the most recent size line within this exchange.
 priv fn size_line(x: u64, n: i64) -> u64 needs { Py } {
     let cached = get(x, c"chunk_size")
     if cached != Py.nil() && Py.integer(cached) == n { return get(x, c"chunk_line") }
@@ -129,6 +129,12 @@ priv fn size_line(x: u64, n: i64) -> u64 needs { Py } {
     set(x, c"chunk_size", size)
     set(x, c"chunk_line", line)
     line
+}
+
+priv fn finish_response(s: u64, x: u64) needs { Py } {
+    if flag(x, c"streaming") { end_stream(get(s, c"worker"), x) }
+    set(x, c"finished", Py.yes(1))
+    if flag(x, c"inbox") { disconnect(x, 0) }
 }
 
 priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
@@ -148,37 +154,49 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     let more = flag(msg, c"more_body")
     let body = if flag(x, c"head") { Py.bytes(c"") } else { field(msg, c"body", Py.bytes(c"")) }
     let size = Py.size(body)
-    let remaining = Py.integer(get(x, c"remaining"))
-    if remaining >= 0 {
-        if size > remaining || (!more && size != remaining) {
-            let _ = invalid(c"body does not match response content-length")
-            return
+    let chunked = flag(x, c"chunked")
+    if !chunked {
+        let remaining = Py.integer(get(x, c"remaining"))
+        if remaining >= 0 {
+            if size > remaining || (!more && size != remaining) {
+                let _ = invalid(c"body does not match response content-length")
+                return
+            }
+            if more { set(x, c"remaining", Py.num(remaining - size)) }
         }
-        if more { set(x, c"remaining", Py.num(remaining - size)) }
     }
     if more && !flag(x, c"streaming") {
         let w = get(s, c"worker")
         set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) + 1))
         set(x, c"streaming", Py.yes(1))
     }
-    let chunked = flag(x, c"chunked")
     let prefix = get(x, c"prefix")
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
-        if more && prefix == Py.nil() && size > 0 {
-            let chunk = Py.triple(size_line(x, size), body, Py.bytes(c"\r\n"))
-            write(s, send_to(Py.bytes(c""), c"join", chunk))
+        if more && prefix == Py.nil() && size > 0 && size <= 4096 &&
+           flag(x, c"buffer_output") && !flag(s, c"blocked") && Py.immutable_bytes(body) == 1 {
+            enqueue_chunk(s, size_line(x, size), body, size)
             return
         }
-        let parts = Py.list()
-        if prefix != Py.nil() { append(parts, prefix) }
-        if size > 0 {
-            append(parts, size_line(x, size))
-            append(parts, body)
-            append(parts, Py.bytes(c"\r\n"))
+        if flag(s, c"output") {
+            if !more && size == 0 {
+                append(get(s, c"output"), Py.bytes(c"0\r\n\r\n"))
+                drain_output(s)
+                finish_response(s, x)
+                return
+            }
+            drain_output(s)
         }
-        if !more { append(parts, Py.bytes(c"0\r\n\r\n")) }
-        write(s, send_to(Py.bytes(c""), c"join", parts))
+        if size > 0 {
+            let line = size_line(x, size)
+            let head = if prefix == Py.nil() { line } else { Py.add(prefix, line) }
+            let tail = if more { Py.bytes(c"\r\n") } else { Py.bytes(c"\r\n0\r\n\r\n") }
+            write(s, Py.concat3(head, body, tail))
+        } else {
+            // Empty intermediate events do not terminate a chunked response.
+            let tail = if more { Py.bytes(c"") } else { Py.bytes(c"0\r\n\r\n") }
+            write(s, if prefix == Py.nil() { tail } else { Py.add(prefix, tail) })
+        }
     } else {
         if prefix == Py.nil() {
             write(s, body)
@@ -191,9 +209,5 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
             }
         }
     }
-    if !more {
-        if flag(x, c"streaming") { end_stream(get(s, c"worker"), x) }
-        set(x, c"finished", Py.yes(1))
-        if flag(x, c"inbox") { disconnect(x, 0) }
-    }
+    if !more { finish_response(s, x) }
 }

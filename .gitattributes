@@ -10,5 +10,11 @@ bench/scheduling/points.csv linguist-generated=true
 bench/mixed64/**/*.csv.gz linguist-generated=true
 bench/mixed64/**/*.jsonl linguist-generated=true
 bench/mixed64/points.csv linguist-generated=true
+bench/joint64/**/*.csv.gz linguist-generated=true
+bench/joint64/**/*.jsonl linguist-generated=true
+bench/joint64/points.csv linguist-generated=true
+bench/joint64/**/*.csv.gz linguist-generated=true
+bench/joint64/**/*.jsonl linguist-generated=true
+bench/joint64/points.csv linguist-generated=true
 *.woff2 binary
 *.blood linguist-language=Blood
