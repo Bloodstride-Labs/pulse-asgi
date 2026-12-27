@@ -114,6 +114,23 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
     set(x, c"started", Py.yes(1))
 }
 
+priv fn end_stream(w: u64, x: u64) needs { Py } {
+    set(x, c"streaming", Py.yes(0))
+    set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) - 1))
+}
+
+// Reuse only the most recent size line within this exchange. Never
+// retain payload data or defer a write past the application's send.
+priv fn size_line(x: u64, n: i64) -> u64 needs { Py } {
+    let cached = get(x, c"chunk_size")
+    if cached != Py.nil() && Py.integer(cached) == n { return get(x, c"chunk_line") }
+    let size = Py.num(n)
+    let line = Py.format(Py.bytes(c"%x\r\n"), size)
+    set(x, c"chunk_size", size)
+    set(x, c"chunk_line", line)
+    line
+}
+
 priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     let t = get(msg, c"type")
     if !flag(x, c"started") {
@@ -139,14 +156,24 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
         }
         if more { set(x, c"remaining", Py.num(remaining - size)) }
     }
+    if more && !flag(x, c"streaming") {
+        let w = get(s, c"worker")
+        set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) + 1))
+        set(x, c"streaming", Py.yes(1))
+    }
     let chunked = flag(x, c"chunked")
     let prefix = get(x, c"prefix")
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
+        if more && prefix == Py.nil() && size > 0 {
+            let chunk = Py.triple(size_line(x, size), body, Py.bytes(c"\r\n"))
+            write(s, send_to(Py.bytes(c""), c"join", chunk))
+            return
+        }
         let parts = Py.list()
         if prefix != Py.nil() { append(parts, prefix) }
         if size > 0 {
-            append(parts, Py.format(Py.bytes(c"%x\r\n"), Py.num(size)))
+            append(parts, size_line(x, size))
             append(parts, body)
             append(parts, Py.bytes(c"\r\n"))
         }
@@ -165,6 +192,7 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
         }
     }
     if !more {
+        if flag(x, c"streaming") { end_stream(get(s, c"worker"), x) }
         set(x, c"finished", Py.yes(1))
         if flag(x, c"inbox") { disconnect(x, 0) }
     }

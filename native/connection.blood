@@ -171,7 +171,9 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     // Start in an isolated Task, after the parser has returned. The app
     // runs to its first await without an extra event-loop turn. Preserve
     // custom task factories and avoid recursion on pipelined requests.
-    let immediate = !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
+    // When a response spans multiple sends, let ready continuations run
+    // before another read callback can execute an entire application inline.
+    let immediate = !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
     let task = if immediate { two(get(w, c"eager"), reactor, co) } else { new_task(w, co) }
     set(x, c"task", task)
     if immediate && Py.truth(run(task, c"done")) == 1 {
@@ -185,6 +187,8 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
 priv fn completed(x: u64, task: u64) needs { Py } {
     let s = get(x, c"connection")
     let w = get(s, c"worker")
+    // A stream may exit through cancellation or an exception without a final body.
+    if flag(x, c"streaming") { end_stream(w, x) }
     let _ = send_to(get(w, c"tasks"), c"discard", task)
     if flag(x, c"cancel") { let _ = run(get(x, c"cancel"), c"cancel") }
     let cancelled = Py.truth(run(task, c"cancelled")) == 1
