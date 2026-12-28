@@ -10,6 +10,7 @@ cp bench/apps.py "$tmp/test/fixture.py"
 (
 cd "$tmp/test"
 "$tmp/env/bin/python" -m pip check
+printf '%s\n' '{"event":"access","duration_ms":1.5,"status":200,"outcome":"complete","response_bytes":42}' | "$tmp/env/bin/python" -m pulse_asgi.access_report --max-failures 0 --p95-ms 2 --strict
 "$tmp/env/bin/pulse-asgi" fixture:fast --port 18427 &
 worker=$!
 trap 'kill "$worker" 2>/dev/null || true' EXIT

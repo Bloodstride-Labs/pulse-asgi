@@ -62,6 +62,9 @@ jobs:
           python setup.py build_ext --inplace
           python -m pytest -q
           python -m tests.soak --seconds 15
+      - name: Exercise two FastAPI workers on the candidate
+        if: matrix.python == '3.12' && github.event_name == 'pull_request'
+        run: python -m tests.soak --seconds 90 --workers 2 --clients 32
       - name: Weekly extended soak
         if: github.event_name == 'schedule' && matrix.python == '3.12'
         run: python -m tests.soak --seconds 1800
