@@ -35,3 +35,27 @@ class AccessReport(unittest.TestCase):
                                  input=text, text=True, capture_output=True, timeout=10)
             self.assertEqual(run.returncode, code, run.stderr)
             self.assertNotIn("private-marker", run.stdout)
+
+class WindowReport(unittest.TestCase):
+    def test_local_failure_is_not_averaged_away(self):
+        from pulse_asgi.access_report import windows
+        rows = [event(1)] * 10 + [event(1, 503), event(1, 500)] + [event(1)] * 8 + ["bad"]
+        reports = list(windows(iter(rows), 10, max_failure_ppm=100000, strict=True))
+        self.assertEqual([r["violations"] for r in reports],
+                         [[], ["failure_rate"], ["empty", "malformed"]])
+        self.assertEqual(reports[-1]["first_line"], 21)
+        self.assertTrue(reports[-1]["partial"])
+        self.assertNotIn("private-marker", str(reports))
+        self.assertFalse(list(windows([], 4)))
+        equal, = windows([event(1), event(2, 500)], 2, max_failure_ppm=500000)
+        self.assertEqual(equal["violations"], [])
+
+    def test_cli_preserves_failure_across_later_windows(self):
+        run = subprocess.run([sys.executable, "-m", "pulse_asgi.access_report",
+                              "--window-lines", "2", "--p95-ms", "100"],
+                             input="\n".join([event(10001), event(1), event(1)]),
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        first, last = map(json.loads, run.stdout.splitlines())
+        self.assertEqual(first["violations"], ["p95"])
+        self.assertEqual(last["violations"], [])
