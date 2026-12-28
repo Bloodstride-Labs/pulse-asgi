@@ -1,5 +1,48 @@
 # Operations and upgrades
 
+## Starlette hello-world
+
+This two-terminal example mirrors the README's FastAPI walkthrough, using Starlette instead. First install Starlette:
+
+```bash
+python -m pip install starlette
+```
+
+Then save the following as `main.py`:
+
+```python
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+
+async def hello(request):
+    return JSONResponse({"hello": request.path_params["name"]})
+
+
+app = Starlette(routes=[Route("/hello/{name}", hello)])
+```
+
+In the first terminal, start the server on loopback:
+
+```bash
+pulse-asgi main:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, request the named route:
+
+```bash
+curl --fail http://127.0.0.1:8000/hello/world
+```
+
+Expected output:
+
+```json
+{"hello":"world"}
+```
+
+Stop the server with Ctrl+C in the first terminal when you are done.
+
 ## Process model
 
 Run one foreground process under a service manager with a non-root user, read-only application files, a dedicated virtual environment and a private working directory. Multiple workers bind the same TCP address with Linux SO_REUSEPORT. Each process imports its own app and runs its own lifespan. Size connection limits and database pools per process. No cross-worker state is shared.
