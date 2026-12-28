@@ -59,6 +59,8 @@ class PreciseLoop(uvloop.Loop):
         self._armed_ns = deadline
 
     def call_later(self, delay, callback, *args, context=None):
+        if not callable(callback) or asyncio.iscoroutinefunction(callback):
+            return super().call_later(delay, callback, *args, context=context)
         if (self.is_closed() or self.get_debug() or not 0 < delay <= 1.0
                 or len(self._deadlines) >= 65536):
             return super().call_later(delay, callback, *args, context=context)

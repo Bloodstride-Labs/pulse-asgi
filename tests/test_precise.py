@@ -45,7 +45,7 @@ def test_close_pending_timers():
 def test_live_timer_mode():
     import httpx
     from .test_apps import server
-    with server("bench.apps:fast", "--precise-timers") as (port, _):
+    with server("bench.apps:fast", "--precise-timers", "--coalesce-streams", "--starts-per-turn", "2") as (port, _):
         with httpx.Client(base_url=f"http://127.0.0.1:{port}") as client:
             for _ in range(4):
                 start = time.perf_counter()
@@ -54,3 +54,29 @@ def test_live_timer_mode():
                 assert time.perf_counter()-start >= .010
                 assert client.get("/stream").content == b"x"*8192
                 assert client.post("/upload", content=b"x"*65536).json() == {"bytes":65536}
+
+def test_fair_start_waiter_cancellation():
+    from pulse_asgi.runtime import FairStarts
+
+    async def exercise():
+        gate = FairStarts(asyncio.get_running_loop(), 2)
+        invoked = []
+
+        async def app(scope, receive, send):
+            invoked.append(scope["index"])
+            await asyncio.sleep(0)
+
+        def create(index):
+            return asyncio.create_task(gate(app, {"type":"http", "index":index}, None, None))
+
+        tasks = [create(i) for i in range(12)]
+        await asyncio.sleep(0)
+        assert invoked == [0, 1]
+        tasks[5].cancel()
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        assert isinstance(results[5], asyncio.CancelledError)
+        assert invoked == [i for i in range(12) if i != 5]
+        await create(12)
+        assert invoked[-1] == 12
+
+    asyncio.run(exercise(), loop_factory=PreciseLoop)

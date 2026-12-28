@@ -9,7 +9,7 @@ on:
       study:
         type: choice
         default: full
-        options: [full, paired, tune]
+        options: [full, paired]
 permissions:
   contents: read
 jobs:

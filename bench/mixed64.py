@@ -51,18 +51,20 @@ def wheel_info(name):
     return dict(version=package.version,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest())
 
 
+def candidate_flags():
+    if os.environ.get("PULSE_TIMERS") == "precise":
+        return ["--precise-timers", "--coalesce-streams", "--starts-per-turn", "2"]
+    return []
+
+
 async def sample(folder, server, cpu, rep, position, windows):
-    defaults = " --precise-timers --coalesce-streams"
-    modes = {"base":"", "precision":defaults, "one":defaults+" --starts-per-turn 1",
-             "two":defaults+" --starts-per-turn 2", "four":defaults+" --starts-per-turn 4"}
-    wheel = "candidate" if server in modes else server
-    command = COMMANDS["pulse" if wheel in VERSIONS else server].format(app="bench.apps:fast") + modes.get(server, "")
-    if server == "candidate" and os.environ.get("PULSE_TIMERS") == "precise":
-        command += defaults
+    command = COMMANDS["pulse" if server in VERSIONS else server].format(app="bench.apps:fast")
+    if server=="candidate":
+        command += "".join(" "+flag for flag in candidate_flags())
     env = os.environ.copy()
     env.pop("PYTHONPATH",None)
-    if wheel in VERSIONS:
-        env["PYTHONPATH"] = str(Path(wheel).resolve())
+    if server in VERSIONS:
+        env["PYTHONPATH"] = str(Path(server).resolve())
     start = CLOCK()
     p = subprocess.Popen([sys.executable,"-m",*command.split()],env=env,start_new_session=True,
                          preexec_fn=lambda:os.sched_setaffinity(0,{cpu}))
@@ -120,11 +122,7 @@ async def study(folder,components):
     cpu,clients,siblings = topology()
     wheels = {s:wheel_info(s) for s in VERSIONS}
     order = schedule()
-    if os.environ.get("PULSE_TRIAL") == "tune":
-        variants=["base", "one", "two", "granian", "precision", "four"]
-        order=[variants[i:]+variants[:i] for i in (0, 2, 4)]
-        windows=[("mixed", n, 2) for n in (16,32)]
-    elif os.environ.get("PULSE_TRIAL") == "paired":
+    if os.environ.get("PULSE_TRIAL") == "paired":
         order = [["candidate", "granian"], ["granian", "candidate"]] * 3
         windows = [("mixed", n, 3) for n in LEVELS]
     elif components:
@@ -142,7 +140,7 @@ async def study(folder,components):
                 "h11","wsproto","uvicorn","granian","hypercorn","aiohttp","psutil")},
                 sources={name:hashlib.sha256(Path("bench",name).read_bytes()).hexdigest()
                          for name in ("apps.py","run.py","mixed64.py")})
-    meta["candidate_flags"] = ["--precise-timers", "--coalesce-streams"] if os.environ.get("PULSE_TIMERS") == "precise" else []
+    meta["candidate_flags"] = candidate_flags()
     (folder/"environment.json").write_text(json.dumps(meta,indent=2,sort_keys=True)+"\n")
     os.sched_setaffinity(0,clients)
     for rep,servers in enumerate(order,1):

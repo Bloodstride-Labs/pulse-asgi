@@ -50,7 +50,8 @@ def main():
                    help="Use a worker-local Linux timerfd for short relative timers")
     p.add_argument("--coalesce-streams", action="store_true",
                    help="Combine small HTTP/1.1 body fragments in bounded chunks")
-    p.add_argument("--starts-per-turn", type=positive)
+    p.add_argument("--starts-per-turn", type=positive,
+                   help="Limit HTTP application starts per event-loop turn to improve fairness during bursts")
     args = p.parse_args()
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
@@ -61,7 +62,7 @@ def main():
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
-                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams")
+                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams", "starts_per_turn")
         report = {key: getattr(args, key) for key in fields}
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))
