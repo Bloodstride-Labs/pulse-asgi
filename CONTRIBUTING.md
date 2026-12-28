@@ -13,3 +13,7 @@ For a first contribution, [pick an open task](https://github.com/Bloodstride-Lab
 Fork the repository, branch from its default branch and keep the change focused on one issue. Link the issue in your PR and describe what changed, what you verified and anything you could not test. For performance work, include the workload, correctness checks, raw results and regressions.
 
 Remove secrets, private logs and identifying request data from examples. Follow [the security policy](SECURITY.md) to report a vulnerability privately.
+
+## Pull request requirements
+
+Use the [PR template](.github/pull_request_template.md) for every change. Include verification results and an explicit AI disclosure even when no AI was used. See the [submission rules](AGENTS.md#pull-requests).
