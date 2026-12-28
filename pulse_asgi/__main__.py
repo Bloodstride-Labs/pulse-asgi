@@ -45,6 +45,7 @@ def main():
     p.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--check-config", action="store_true",
                    help="Validate arguments and print JSON without loading the application")
+    p.add_argument("--ready-dir", help="Existing private directory for per-worker readiness locks")
     args = p.parse_args()
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
@@ -55,7 +56,7 @@ def main():
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
-                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level")
+                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir")
         report = {key: getattr(args, key) for key in fields}
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))
@@ -73,7 +74,16 @@ def main():
         if not callable(config["app"]):
             p.error("application must be callable")
         import uvloop
-        asyncio.run(_drive(20, config), loop_factory=uvloop.new_event_loop)
+        readiness = None
+        if args.ready_dir is not None:
+            from .readiness import WorkerReadiness
+            readiness = WorkerReadiness(args.ready_dir)
+            config["readiness"] = readiness
+        try:
+            asyncio.run(_drive(20, config), loop_factory=uvloop.new_event_loop)
+        finally:
+            if readiness is not None:
+                readiness.withdraw()
 
 
 if __name__ == "__main__":
