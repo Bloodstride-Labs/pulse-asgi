@@ -1,6 +1,15 @@
 name: Mixed traffic at 64 clients
 on:
   workflow_dispatch:
+    inputs:
+      timer_mode:
+        type: choice
+        default: standard
+        options: [standard, precise]
+      study:
+        type: choice
+        default: full
+        options: [full, paired]
 permissions:
   contents: read
 jobs:
@@ -36,6 +45,9 @@ jobs:
           done
       - name: Run six balanced rounds
         working-directory: .work/trial
+        env:
+          PULSE_TIMERS: ${{ inputs.timer_mode }}
+          PULSE_TRIAL: ${{ inputs.study }}
         run: |
           expected=$(python -c 'import tomllib; print(tomllib.load(open("../../pyproject.toml","rb"))["project"]["version"])')
           test -n "$expected"

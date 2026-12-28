@@ -28,10 +28,11 @@ async def application(scope, receive, send):
             await send({"type":"http.response.body","body":data,"more_body":True})
         await send({"type":"http.response.body"})
         return
-    if path == "/duplex":
+    if path in ("/duplex", "/joined"):
         await send({"type":"http.response.start","status":200})
         await send({"type":"http.response.body","body":b"first","more_body":True})
-        await asyncio.sleep(0)
+        if path == "/duplex":
+            await asyncio.sleep(0)
         await send({"type":"http.response.body","body":b"next","more_body":True})
         # The client waits for both chunks before supplying the request body.
         event = await receive()
@@ -132,7 +133,7 @@ def test_concurrent_connections_never_mix_stream_bytes():
             assert f.read()==b"3\r\n!"+key+b"\r\n0\r\n\r\n"
 
 
-@pytest.mark.parametrize("options", [(), ("--unbuffered",)])
+@pytest.mark.parametrize("options", [(), ("--unbuffered",), ("--coalesce-streams", "--precise-timers")])
 def test_fragment_order_around_small_and_large_sends(options):
     with server(APP,"--no-lifespan",*options) as (port,_):
         client=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
@@ -144,3 +145,20 @@ def test_fragment_order_around_small_and_large_sends(options):
             assert client.getresponse().read()==b"/after"
         finally:
             client.close()
+
+def test_coalesced_stream_progress_and_framing():
+    with server(APP, "--no-lifespan", "--precise-timers", "--coalesce-streams", "--starts-per-turn", "2") as (port, _):
+        with dial(port) as sock:
+            sock.sendall(b"POST /joined HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\nConnection: close\r\n\r\n")
+            with sock.makefile("rb") as stream:
+                assert stream.readline().startswith(b"HTTP/1.1 200")
+                while True:
+                    line = stream.readline()
+                    assert line
+                    if line == b"\r\n":
+                        break
+                # Both application sends happen without suspending. A timer
+                # must deliver them before the request body is available.
+                assert stream.read(14) == b"9\r\nfirstnext\r\n"
+                sock.sendall(b"ok")
+                assert stream.read() == b"2\r\nok\r\n0\r\n\r\n"
