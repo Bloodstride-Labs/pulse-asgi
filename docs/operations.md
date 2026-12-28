@@ -2,7 +2,13 @@
 
 ## Starlette hello-world
 
-This two-terminal example mirrors the README's FastAPI walkthrough, using Starlette instead. Save the following as `main.py`:
+This two-terminal example mirrors the README's FastAPI walkthrough, using Starlette instead. First install Starlette:
+
+```bash
+python -m pip install starlette
+```
+
+Then save the following as `main.py`:
 
 ```python
 from starlette.applications import Starlette
