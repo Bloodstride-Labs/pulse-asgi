@@ -2,15 +2,17 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 
 class ConfigReport(unittest.TestCase):
-    def inspect(self, *opts):
+    def inspect(self, *opts, application="absent_service:app", **env):
         return subprocess.run(
-            [sys.executable, "-m", "pulse_asgi", "absent_service:app",
+            [sys.executable, "-m", "pulse_asgi", application,
              "--check-config", *opts], text=True, capture_output=True,
-            env={**os.environ, "CONFIG_TEST": "private-sentinel"}, timeout=12)
+            env={**os.environ, "CONFIG_TEST": "private-sentinel", **env}, timeout=12)
 
     def test_defaults_and_stability(self):
         r = self.inspect()
@@ -37,6 +39,27 @@ class ConfigReport(unittest.TestCase):
             self.assertEqual(r.returncode, 2)
             self.assertEqual(r.stdout, "")
             self.assertIn(flag.lstrip("-"), r.stderr)
+
+    def test_effective_settings_without_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory) / "config_test_app.py"
+            module.write_text('raise AssertionError("configuration check imported the app")\n',
+                              encoding="utf-8")
+            modules = [directory]
+            if pythonpath := os.environ.get("PYTHONPATH"):
+                modules.append(pythonpath)
+            result = self.inspect("--read-timeout", "0.125", "--write-timeout", "1.75",
+                                  "--no-lifespan", "--unbuffered",
+                                  application="config_test_app:app",
+                                  PYTHONPATH=os.pathsep.join(modules))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        config = json.loads(result.stdout)
+        self.assertEqual(config["read_timeout"], 0.125)
+        self.assertEqual(config["write_timeout"], 1.75)
+        self.assertIs(config["lifespan"], False)
+        self.assertIs(config["unbuffered"], True)
 
     def test_startup_errors(self):
         for app, port, why in [("main", "8000", "module:app"),
