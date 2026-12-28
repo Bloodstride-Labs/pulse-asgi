@@ -1,6 +1,9 @@
 """Bind CPython's coroutine and callback conventions to native state transitions."""
 import asyncio
+import json
 import logging
+import os
+import sys
 from functools import partial
 from ._native import dispatch
 
@@ -48,3 +51,33 @@ class Protocol(asyncio.Protocol):
                                   "pause_writing", "resume_writing", "eof_received"), 1):
             setattr(self, name, partial(_callback, op, state))
 
+def _access_event(exchange, failed, now):
+    """Serialize only allowlisted fields. Never log an ASGI scope or exception."""
+    status = exchange.get("status")
+    rejected = exchange.get("rejected_status")
+    if rejected is not None:
+        status, outcome = rejected, "rejected"
+    elif not exchange.get("finished") and exchange["connection"].get("closed"):
+        outcome = "disconnect"
+        if exchange.get("prefix"):
+            status = None
+    elif failed or not exchange.get("finished"):
+        outcome = "error"
+        if status is None or exchange.get("prefix"):
+            status = 500
+    else:
+        outcome = "complete"
+    record = {
+        "event": "access",
+        "protocol": "websocket" if exchange.get("ws") else "http",
+        "worker_pid": os.getpid(),
+        "status": int(status) if status is not None else None,
+        "outcome": outcome,
+        "duration_ms": round(max(0.0, now - exchange["access_start"]) * 1000, 3),
+        "response_bytes": None if exchange.get("ws") else exchange["access_bytes"],
+    }
+    try:
+        sys.stderr.write(json.dumps(record, separators=(",", ":")) + "\n")
+    except (OSError, ValueError):
+        # A closed diagnostic stream must not break keep-alive processing.
+        pass

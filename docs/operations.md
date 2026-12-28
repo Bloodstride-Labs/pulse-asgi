@@ -76,6 +76,20 @@ Requests sharing a connection run in order. Input pauses when pipelined requests
 
 The HTTP header budget is 16 KiB and up to 128 fields after parsing. Input pauses at 16 queued events and resumes below eight. Write watermarks are 64/16 KiB. Individual writes can exceed the high watermark. Stream large responses in bounded chunks. Keep long-lived streams within the configured request budget. Disconnects notify the app and cancel unfinished work after a short grace. Cancellation is cooperative.
 
+### JSON access records
+
+Use `--access-log-json` for one JSON line on stderr when each dispatched application task ends. This option is mutually exclusive with the existing text access log. Other server diagnostics may still use plain text. Filter for the access event when ingesting the stream.
+
+~~~sh
+pulse-asgi main:app --workers 2 --access-log-json
+~~~
+
+The worker PID identifies the process. Duration uses the event loop's monotonic clock from application dispatch to task completion. HTTP response bytes count body bytes accepted by the server, excluding headers, chunk framing and HEAD payloads. This does not measure delivery to the client. WebSocket records have a null byte count. A missing status means no response was committed before disconnect.
+
+Outcomes are complete, error, rejected or disconnect. A failure after a response begins keeps the committed status. Parser failures and admission rejections before dispatch do not produce application access records. JSON records omit URLs, headers, client addresses, bodies and exception text. Application logs have their own privacy policy.
+
+### Text access records
+
 Use `--access-log` to include method, path and status. Keep the default off if paths contain personal data. Capture stderr and supervise exit status. Alert on unexpected worker exits, rejected requests, timeout growth, rising RSS and open descriptors. Probe a lightweight application endpoint on each rollout.
 
 ## Upgrade and rollback

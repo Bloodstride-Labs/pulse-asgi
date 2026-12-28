@@ -61,6 +61,10 @@ python -m pulse_asgi main:app --workers 2 --limit 128 --check-config
 
 The JSON report includes timeouts, request limits and a nominal capacity of 256 connections. Each process has its own limit of 128. Traffic can be uneven. The command validates arguments without importing the application, starting a supervisor or opening a socket. It cannot confirm that the app exists or that the port is free. Invalid options exit with status 2.
 
+## Structured access logs
+
+Use `--access-log-json` from the current checkout for redacted per-request status, elapsed time, response bytes, outcome and process ID on stderr. See [field definitions and limitations](docs/operations.md#json-access-records). The option is off by default.
+
 ## How it works
 
 | Source | Responsibility |
