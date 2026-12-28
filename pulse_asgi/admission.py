@@ -1,5 +1,6 @@
 """Optional worker-local admission control for HTTP applications."""
 import asyncio
+import json
 import math
 
 
@@ -12,12 +13,43 @@ class AdmissionLimit:
                 raise ValueError("invalid admission limit")
         if type(timeout) not in (int, float) or not 0 < timeout <= 3600 or not math.isfinite(timeout):
             raise ValueError("invalid queue timeout")
+        self.capacity = active
         self.app = app
         self.slots = asyncio.Semaphore(active)
         self.waiting = waiting
         self.timeout = timeout
         self.retry = str(retry_after).encode("ascii")
         self.queued = self.running = self.rejected = self.expired = 0
+
+    def snapshot(self):
+        """Return only aggregate counters for this event loop."""
+        return {"active": self.running, "waiting": self.queued,
+                "active_limit": self.capacity, "waiting_limit": self.waiting,
+                "rejected": self.rejected, "expired": self.expired}
+
+    def with_pressure(self, path):
+        """Wrap the limiter with an explicit HTTP status route outside its admission queue."""
+        if (not isinstance(path, str) or not path.startswith("/") or path == "/"
+                or any(c in path for c in "?#") or not path.isprintable()):
+            raise ValueError("choose a non-root status path")
+
+        async def endpoint(scope, receive, send):
+            if scope["type"] != "http" or scope.get("path") != path:
+                return await self(scope, receive, send)
+            method = scope.get("method")
+            headers = [(b"cache-control", b"no-store")]
+            if method in ("GET", "HEAD"):
+                status = 200
+                data = json.dumps(self.snapshot(), separators=(",", ":")).encode("ascii")
+                headers.append((b"content-type", b"application/json"))
+            else:
+                status, data = 405, b""
+                headers.append((b"allow", b"GET, HEAD"))
+            headers.append((b"content-length", str(len(data)).encode("ascii")))
+            await send({"type": "http.response.start", "status": status, "headers": headers})
+            await send({"type": "http.response.body", "body": b"" if method == "HEAD" else data})
+
+        return endpoint
 
     async def _reject(self, send):
         self.rejected += 1

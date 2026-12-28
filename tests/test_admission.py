@@ -89,3 +89,76 @@ def test_live_overload_and_recovery(tmp_path):
                 gate.unlink(missing_ok=True)
             assert ongoing.result().content == b"ok"
         assert httpx.get(root + "/").status_code == 200
+
+observed = limited.with_pressure("/internal/pressure")
+
+
+def test_pressure_during_queue_expiry_and_cancellation():
+    import json
+
+    async def scenario():
+        gate = asyncio.Event()
+
+        async def app(scope, receive, send):
+            await gate.wait()
+
+        async def discard(message):
+            pass
+
+        limit = AdmissionLimit(app, active=1, waiting=1, timeout=.05)
+        probe = limit.with_pressure("/private")
+        for path in ("", "/", "a", "/bad?x", "/bad#fragment"):
+            with pytest.raises(ValueError):
+                limit.with_pressure(path)
+
+        async def read():
+            events = []
+
+            async def send(message):
+                events.append(message)
+
+            await probe({"type":"http", "path":"/private", "method":"GET",
+                         "query_string":b"secret=private-marker", "headers":[(b"x", b"token")]},
+                        None, send)
+            assert b"private" not in events[1]["body"]
+            return json.loads(events[1]["body"])
+
+        first = asyncio.create_task(limit({"type":"http"}, None, discard))
+        await asyncio.sleep(0)
+        waiter = asyncio.create_task(limit({"type":"http"}, None, discard))
+        await asyncio.sleep(0)
+        expected = dict(active=1, waiting=1, active_limit=1, waiting_limit=1, rejected=0, expired=0)
+        assert all(row == expected for row in await asyncio.gather(*(read() for _ in range(12))))
+        await waiter
+        assert await read() == dict(expected, waiting=0, rejected=1, expired=1)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert await read() == dict(expected, active=0, waiting=0, rejected=1, expired=1)
+
+    asyncio.run(scenario())
+
+
+def test_live_pressure_under_load(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import httpx
+    from .test_apps import server
+    from .test_protocol import wait_for
+
+    gate = tmp_path / "held"
+    with server("tests.test_admission:observed", "--no-lifespan", env={"ADMISSION_GATE": str(gate)}) as (port, _):
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client, ThreadPoolExecutor(1) as pool:
+            held_request = pool.submit(client.get, "/hold")
+            try:
+                wait_for(gate.exists)
+                assert client.get("/blocked").status_code == 503
+                report = client.get("/internal/pressure")
+                assert report.json()["active"] == report.json()["rejected"] == 1
+                assert report.headers["cache-control"] == "no-store"
+                head = client.head("/internal/pressure")
+                assert not head.content and head.headers["content-length"] == report.headers["content-length"]
+                assert client.post("/internal/pressure").status_code == 405
+            finally:
+                gate.unlink(missing_ok=True)
+            assert held_request.result().content == b"ok"
+            assert client.get("/internal/pressure").json()["active"] == 0

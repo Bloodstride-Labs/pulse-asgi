@@ -178,3 +178,15 @@ app = AdmissionLimit(application, active=32, waiting=8, timeout=0.2, retry_after
 ```
 
 Each worker admits up to 32 active HTTP calls and eight waiters. The example gives a waiter 200 ms to acquire a slot. Overflow and queue timeouts return an empty 503 with Retry-After in seconds. Active calls hold a slot through streaming and cleanup. Caller cancellation and application exceptions release it. WebSocket and lifespan scopes pass through. Use one instance per event loop. This complements the server connection limit. The running and queued counters are instantaneous, rejected counts all refusals, and expired counts only queue timeouts.
+
+## Inspect pressure during overload
+
+```python
+from pulse_asgi.admission import AdmissionLimit
+from myservice import app as application
+
+limiter = AdmissionLimit(application, active=32, waiting=8)
+app = limiter.with_pressure("/internal/pressure")
+```
+
+GET returns active and waiting counts, their limits, total rejections and the subset that timed out. HEAD returns headers only. Queries bypass this worker’s application queue but still require an available server connection. The endpoint has no built-in authentication. Restrict it to your monitoring network or wrap the entire app in access control. You can also call limiter.snapshot() without mounting a route. Counters reset on worker restart and represent only the responding worker.
