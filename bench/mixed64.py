@@ -47,7 +47,7 @@ def wheel_info(name):
     package, = md.distributions(path=[str(path)])
     binary, = (path/"pulse_asgi").glob("_native*.so")
     if package.version != VERSIONS[name]:
-        raise RuntimeError(f"{path}: wrong package")
+        raise RuntimeError(f"{path}: expected {VERSIONS[name]}, got {package.version}")
     return dict(version=package.version,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest())
 
 
@@ -140,5 +140,8 @@ if __name__=="__main__":
     options=argparse.ArgumentParser()
     options.add_argument("folder",type=Path)
     options.add_argument("--components",action="store_true")
+    options.add_argument("--candidate-version", help="Expected version from the project being tested")
     args=options.parse_args()
+    if args.candidate_version:
+        VERSIONS["candidate"] = args.candidate_version
     asyncio.run(study(args.folder,args.components))
