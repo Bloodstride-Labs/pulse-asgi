@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+import time
 from functools import partial
 from ._native import dispatch
 
@@ -50,6 +51,15 @@ class Protocol(asyncio.Protocol):
         for op, name in enumerate(("connection_made", "data_received", "connection_lost",
                                   "pause_writing", "resume_writing", "eof_received"), 1):
             setattr(self, name, partial(_callback, op, state))
+        if worker.get("poll_us"):
+            if "poll" not in worker:
+                worker["poll"] = _Poll(worker["loop"], worker["poll_us"] * 1000)
+            touch = worker["poll"].touch
+            handler = self.data_received
+            def on_data(data):
+                touch()
+                return handler(data)
+            self.data_received = on_data
 
 def _access_event(exchange, failed, now):
     """Serialize only allowlisted fields. Never log an ASGI scope or exception."""
@@ -81,3 +91,49 @@ def _access_event(exchange, failed, now):
     except (OSError, ValueError):
         # A closed diagnostic stream must not break keep-alive processing.
         pass
+
+def _writer(transport):
+    """Try one nonblocking plain TCP write, then permanently defer on pressure."""
+    fallback = transport.write
+    sock = transport.get_extra_info("socket")
+    if sock is None or transport.get_extra_info("ssl_object") is not None:
+        return fallback
+    direct = True
+
+    def write(data):
+        nonlocal direct
+        if not direct or transport.is_closing() or type(data) is not bytes or transport.get_write_buffer_size():
+            direct = False
+            return fallback(data)
+        try:
+            sent = os.write(sock.fileno(), data)
+        except (BlockingIOError, InterruptedError):
+            sent = 0
+        except OSError:
+            direct = False
+            return fallback(data)
+        if sent != len(data):
+            direct = False
+            fallback(data[sent:])
+    return write
+
+
+class _Poll:
+    """Avoid long idle spins. A burst ends after a fixed period without reads."""
+    def __init__(self, loop, period):
+        self.loop = loop
+        self.period = period
+        self.scheduled = False
+        self.until = 0
+
+    def touch(self):
+        self.until = time.monotonic_ns() + self.period
+        if not self.scheduled:
+            self.scheduled = True
+            self.loop.call_soon(self.check)
+
+    def check(self):
+        if time.monotonic_ns() < self.until:
+            self.loop.call_soon(self.check)
+        else:
+            self.scheduled = False
