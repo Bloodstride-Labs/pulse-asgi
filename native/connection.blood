@@ -99,9 +99,7 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     set(base, c"scheme", Py.text(c"http"))
     set(s, c"base", base)
     set(s, c"pipeline", Py.list())
-    let callbacks = if flag(w,c"batch_headers") { one(binding(c"HeaderBatch"),s) } else { one(binding(c"ParserCallbacks"),s) }
-    if flag(w,c"batch_headers") { set(s,c"pending_headers",callbacks) }
-    set(s, c"http", one(symbol(c"httptools", c"HttpRequestParser"), callbacks))
+    set(s, c"http", one(symbol(c"httptools", c"HttpRequestParser"), one(binding(c"ParserCallbacks"), s)))
     timer(s, c"reader", 7, get(w, c"read_timeout"))
 }
 
@@ -125,7 +123,6 @@ priv fn lost(s: u64) needs { Py } {
     let _ = two(Py.attr(get(w, c"active"), c"pop"), get(s, c"transport"), Py.nil())
     // The parser owns callbacks bound to s. Release it at transport teardown.
     set(s, c"http", Py.nil())
-    set(s,c"pending_headers",Py.nil())
     set(s, c"on_done", Py.nil())
     set(s, c"batch", Py.nil())
     set(s, c"output", Py.nil())

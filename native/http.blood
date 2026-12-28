@@ -222,9 +222,6 @@ priv fn incoming(s: u64, data: u64) needs { Py } {
         return
     }
     let _ = send_to(get(s, c"http"), c"feed_data", data)
-    if flag(s,c"pending_headers") && flag(s,c"parsing") {
-        let _ = run(get(s,c"pending_headers"),c"flush")
-    }
     let err = Py.error()
     let x = get(s, c"exchange")
     if err != Py.nil() {

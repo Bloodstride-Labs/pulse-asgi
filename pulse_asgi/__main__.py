@@ -50,13 +50,8 @@ def main():
                    help="Use a worker-local Linux timerfd for short relative timers")
     p.add_argument("--coalesce-streams", action="store_true",
                    help="Combine small HTTP/1.1 body fragments in bounded chunks")
-    p.add_argument("--batch-headers", action="store_true")
-    p.add_argument("--gc-batch", action="store_true")
+    p.add_argument("--starts-per-turn", type=positive)
     args = p.parse_args()
-    if args.gc_batch and not args.check_config:
-        import gc
-        thresholds = gc.get_threshold()
-        gc.set_threshold(max(4096, thresholds[0]), *thresholds[1:])
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
         p.error("expected application in module:app form")

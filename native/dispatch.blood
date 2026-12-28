@@ -74,13 +74,6 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
         42 => headers_complete(s),
         43 => body_part(s, arg),
         44 => parsed(s),
-        45 => {
-            for i in 0..Py.size(arg) {
-                let field_pair=Py.arg(arg,i)
-                header(s,Py.arg(field_pair,0),Py.arg(field_pair,1))
-                if flag(s,c"reject") { break }
-            }
-        },
         9 => wake(s, c"deadline", c"request_due", 9),
         14 => wake(s, c"idle_handle", c"idle_due", 14),
         13 => { let _ = run(get(s, c"transport"), c"abort") },
