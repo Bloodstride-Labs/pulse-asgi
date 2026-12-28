@@ -48,6 +48,8 @@ def main():
     p.add_argument("--ready-dir", help="Existing private directory for per-worker readiness locks")
     p.add_argument("--precise-timers", action="store_true",
                    help="Use a worker-local Linux timerfd for short relative timers")
+    p.add_argument("--immediate-writes", action="store_true")
+    p.add_argument("--eager-http", action="store_true")
     args = p.parse_args()
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:

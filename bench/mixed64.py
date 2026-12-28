@@ -52,13 +52,17 @@ def wheel_info(name):
 
 
 async def sample(folder, server, cpu, rep, position, windows):
-    command = COMMANDS["pulse" if server in VERSIONS else server].format(app="bench.apps:fast")
+    modes = {"base":"", "precision":" --precise-timers", "fast":" --precise-timers --eager-http",
+             "direct":" --precise-timers --immediate-writes",
+             "both":" --precise-timers --eager-http --immediate-writes"}
+    wheel = "candidate" if server in modes else server
+    command = COMMANDS["pulse" if wheel in VERSIONS else server].format(app="bench.apps:fast") + modes.get(server, "")
     if server == "candidate" and os.environ.get("PULSE_TIMERS") == "precise":
         command += " --precise-timers"
     env = os.environ.copy()
     env.pop("PYTHONPATH",None)
-    if server in VERSIONS:
-        env["PYTHONPATH"] = str(Path(server).resolve())
+    if wheel in VERSIONS:
+        env["PYTHONPATH"] = str(Path(wheel).resolve())
     start = CLOCK()
     p = subprocess.Popen([sys.executable,"-m",*command.split()],env=env,start_new_session=True,
                          preexec_fn=lambda:os.sched_setaffinity(0,{cpu}))
@@ -116,7 +120,11 @@ async def study(folder,components):
     cpu,clients,siblings = topology()
     wheels = {s:wheel_info(s) for s in VERSIONS}
     order = schedule()
-    if os.environ.get("PULSE_TRIAL") == "paired":
+    if os.environ.get("PULSE_TRIAL") == "tune":
+        variants=["base", "direct", "fast", "granian", "precision", "both"]
+        order=[variants[i:]+variants[:i] for i in (0, 2, 4)]
+        windows=[("mixed", n, 2) for n in (16,32)]
+    elif os.environ.get("PULSE_TRIAL") == "paired":
         order = [["candidate", "granian"], ["granian", "candidate"]] * 3
         windows = [("mixed", n, 3) for n in LEVELS]
     elif components:

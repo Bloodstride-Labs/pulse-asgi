@@ -88,7 +88,11 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     let ready = call(aio(c"Event"))
     let _ = run(ready, c"set")
     set(s, c"ready", ready)
-    let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
+    if flag(w, c"immediate_writes") {
+        let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(0), Py.num(0))
+    } else {
+        let _ = two(Py.attr(transport, c"set_write_buffer_limits"), Py.num(65536), Py.num(16384))
+    }
     set(s, c"client", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"peername")), 0, 2))
     set(s, c"server", Py.slice(send_to(transport, c"get_extra_info", Py.text(c"sockname")), 0, 2))
     let base = make_scope(c"http", Py.nil())
@@ -187,7 +191,7 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     // custom task factories and avoid recursion on pipelined requests.
     // When a response spans multiple sends, let ready continuations run
     // before another read callback can execute an entire application inline.
-    let immediate = !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
+    let immediate = (!flag(w, c"streams") || flag(w,c"eager_http")) && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
     let task = if immediate { two(get(w, c"eager"), reactor, co) } else { new_task(w, co) }
     set(x, c"task", task)
     if immediate && Py.truth(run(task, c"done")) == 1 {
