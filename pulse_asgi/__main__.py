@@ -46,6 +46,8 @@ def main():
     p.add_argument("--check-config", action="store_true",
                    help="Validate arguments and print JSON without loading the application")
     p.add_argument("--ready-dir", help="Existing private directory for per-worker readiness locks")
+    p.add_argument("--precise-timers", action="store_true",
+                   help="Use a worker-local Linux timerfd for short relative timers")
     args = p.parse_args()
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
@@ -56,7 +58,7 @@ def main():
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
-                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir")
+                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers")
         report = {key: getattr(args, key) for key in fields}
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))
@@ -80,7 +82,11 @@ def main():
             readiness = WorkerReadiness(args.ready_dir)
             config["readiness"] = readiness
         try:
-            asyncio.run(_drive(20, config), loop_factory=uvloop.new_event_loop)
+            factory = uvloop.new_event_loop
+            if args.precise_timers:
+                from .precise import PreciseLoop
+                factory = PreciseLoop
+            asyncio.run(_drive(20, config), loop_factory=factory)
         finally:
             if readiness is not None:
                 readiness.withdraw()

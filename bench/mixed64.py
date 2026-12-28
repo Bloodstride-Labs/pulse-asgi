@@ -53,6 +53,8 @@ def wheel_info(name):
 
 async def sample(folder, server, cpu, rep, position, windows):
     command = COMMANDS["pulse" if server in VERSIONS else server].format(app="bench.apps:fast")
+    if server == "candidate" and os.environ.get("PULSE_TIMERS") == "precise":
+        command += " --precise-timers"
     env = os.environ.copy()
     env.pop("PYTHONPATH",None)
     if server in VERSIONS:
@@ -114,13 +116,16 @@ async def study(folder,components):
     cpu,clients,siblings = topology()
     wheels = {s:wheel_info(s) for s in VERSIONS}
     order = schedule()
-    if components:
+    if os.environ.get("PULSE_TRIAL") == "paired":
+        order = [["candidate", "granian"], ["granian", "candidate"]] * 3
+        windows = [("mixed", n, 3) for n in LEVELS]
+    elif components:
         order = [order[0]]
         windows = [(case,n,2) for case in ("json","upload","stream","delay") for n in LEVELS]
     else:
         windows = [("mixed",n,5 if n==64 else 2) for n in LEVELS]
     folder.mkdir(exist_ok=False,parents=True)
-    meta = dict(platform=platform.platform(),python=sys.version,server_cpu=cpu,client_cpus=clients,
+    meta = dict(timer_mode=os.environ.get("PULSE_TIMERS", "standard"), platform=platform.platform(),python=sys.version,server_cpu=cpu,client_cpus=clients,
                 siblings=siblings,schedule=order,windows=windows,warmup="1 s mixed, 64 clients",
                 cpu=next(l.strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
                          if l.startswith("model name")),commands=COMMANDS,wheels=wheels,
