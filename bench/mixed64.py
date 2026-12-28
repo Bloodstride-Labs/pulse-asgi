@@ -52,9 +52,9 @@ def wheel_info(name):
 
 
 async def sample(folder, server, cpu, rep, position, windows):
-    modes = {"base":"", "precision":" --precise-timers", "fast":" --precise-timers --poll-us 200",
-             "direct":" --precise-timers --write-through",
-             "both":" --precise-timers --poll-us 200 --write-through"}
+    modes = {"base":"", "precision":" --precise-timers", "fast":" --precise-timers --defer-http",
+             "direct":" --coalesce-streams",
+             "both":" --precise-timers --coalesce-streams"}
     wheel = "candidate" if server in modes else server
     command = COMMANDS["pulse" if wheel in VERSIONS else server].format(app="bench.apps:fast") + modes.get(server, "")
     if server == "candidate" and os.environ.get("PULSE_TIMERS") == "precise":

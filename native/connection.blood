@@ -75,10 +75,7 @@ priv fn reject(s: u64, code: i64) needs { Py } {
 priv fn connected(s: u64, transport: u64) needs { Py } {
     let w = get(s, c"worker")
     set(s, c"transport", transport)
-    let writer = if flag(w,c"write_through") {
-        one(binding(c"_writer"),transport)
-    } else { Py.attr(transport,c"write") }
-    set(s, c"write", writer)
+    set(s, c"write", Py.attr(transport, c"write"))
     set(s, c"queued", Py.num(0))
     set(s, c"on_done", callback(12, s))
     set(s, c"exchange", Py.dict())
@@ -190,7 +187,7 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     // custom task factories and avoid recursion on pipelined requests.
     // When a response spans multiple sends, let ready continuations run
     // before another read callback can execute an entire application inline.
-    let immediate = !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
+    let immediate = !flag(w,c"defer_http") && !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
     let task = if immediate { two(get(w, c"eager"), reactor, co) } else { new_task(w, co) }
     set(x, c"task", task)
     if immediate && Py.truth(run(task, c"done")) == 1 {
