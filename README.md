@@ -162,6 +162,33 @@ python -m pulse_asgi.access_report --window-lines 1000 --max-failure-ppm 10000 -
 
 Each non-overlapping block of 1,000 input lines emits one JSON summary, including a final partial block. The example allows up to 1% failures among valid requests. A violation in any block, an empty input, or a block without valid requests fails the command. Strict mode also fails on skipped lines. Windows follow input order, not elapsed time. Percentiles use millisecond upper bounds and overflow above ten seconds. Storage is one histogram and the current input line. Paths and request bodies are excluded.
 
+### Strict and permissive windows
+
+This input has two valid access events with one malformed line between them:
+
+```sh
+cat > sample.ndjson <<'EOF'
+{"event": "access", "status": 200, "duration_ms": 12.5, "response_bytes": 512, "outcome": "complete"}
+not json
+{"event": "access", "status": 200, "duration_ms": 8.0, "response_bytes": 128, "outcome": "complete"}
+EOF
+python -m pulse_asgi.access_report --window-lines 2 --strict < sample.ndjson
+```
+
+Lines 1 and 2 form the first window. Line 3 forms a shorter second window:
+
+```json
+{"above_10s": 0, "disconnected": 0, "failures": 0, "first_line": 1, "last_line": 2, "p50_ms_upper": 13, "p95_ms_upper": 13, "p99_ms_upper": 13, "partial": false, "requests": 1, "response_bytes": 512, "skipped": 1, "statuses": {"200": 1}, "violations": ["malformed"]}
+{"above_10s": 0, "disconnected": 0, "failures": 0, "first_line": 3, "last_line": 3, "p50_ms_upper": 8, "p95_ms_upper": 8, "p99_ms_upper": 8, "partial": true, "requests": 1, "response_bytes": 128, "skipped": 0, "statuses": {"200": 1}, "violations": []}
+```
+
+| Mode | First window | Second window | Exit status |
+| --- | --- | --- | --- |
+| With `--strict` | Fails with `malformed` | Passes | 1 |
+| Without `--strict` | Passes, `skipped` is 1 | Passes | 0 |
+
+The malformed line counts toward the window size in both modes. Without `--strict` the command still reports it in `skipped`, so check that field if you use the permissive mode.
+
 ## Require sustained readiness before routing traffic
 
 Run `python -m pulse_asgi.readiness /run/pulse 1234 1235 --minimum 2 --wait 15 --stable-for 3 --json` with the actual worker IDs and private marker directory. A worker must have a ready marker at every poll for the requested interval. Rotating workers cannot satisfy the threshold by alternating. A missed observation resets that worker alone. The result separates currently ready PIDs from stable PIDs. Refresh the PID list after a restart. Polling cannot detect interruptions between samples. Omitting the stability interval keeps the immediate probe behavior.
