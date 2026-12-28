@@ -10,6 +10,13 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
+
+**[Open the workbench · Inspect request latency](https://pulse-asgi.vercel.app/workbench/)**
+
+Open a Pulse access log to find slow workers, error responses and disconnected clients. Download a per-worker summary without the raw request data. Paste JSON Lines from --access-log-json. Plain server messages are counted separately. Latencies use nearest-rank percentiles. Input limit 1 MiB.
+
+For a local preview, run `python -m http.server 8000 --bind 127.0.0.1 --directory site` from this checkout and open [the local workbench](http://127.0.0.1:8000/workbench/). Run `node tests/workbench.mjs` to exercise the sample and error cases.
+
 ## Install 0.1.0a5
 
 [Alpha 5](https://github.com/Bloodstride-Labs/pulse-asgi/releases/tag/v0.1.0a5) includes [PR #12](https://github.com/Bloodstride-Labs/pulse-asgi/pull/12). Each worker shares one scheduled flush across active HTTP streams. Each connection owns its own data. The first block goes straight to the transport. Small intermediate chunks can be combined, with a flush requested after 2 ms. Use `--unbuffered` for direct writes when individual event timing matters. See [upgrade notes](CHANGELOG.md) and [buffer limits](docs/operations.md).
