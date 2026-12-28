@@ -68,6 +68,9 @@ jobs:
       - name: Exercise four workers under mixed requests
         if: matrix.python == '3.12' && github.event_name == 'pull_request'
         run: python -m tests.soak --seconds 60 --workers 4 --clients 48
+      - name: Probe fair starts and timer cleanup at low concurrency
+        if: matrix.python == '3.12' && github.event_name == 'pull_request'
+        run: python -m tests.soak --seconds 60 --clients 16 --fair
       - name: Weekly extended soak
         if: github.event_name == 'schedule' && matrix.python == '3.12'
         run: python -m tests.soak --seconds 1800

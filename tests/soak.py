@@ -59,8 +59,10 @@ if __name__ == "__main__":
     p.add_argument("--seconds", type=int, default=1800)
     p.add_argument("--clients", type=int, default=24)
     p.add_argument("--workers", type=int, choices=range(1,9), default=1)
+    p.add_argument("--fair", action="store_true")
     args = p.parse_args()
     if args.seconds < 5 or not 1 <= args.clients <= 128:
         p.error("use at least five seconds and 1–128 clients")
-    with server("bench.apps:fast", "--workers", str(args.workers)) as (port, proc):
+    flags = ["--precise-timers", "--coalesce-streams", "--starts-per-turn", "2"] if args.fair else []
+    with server("bench.apps:fast", "--workers", str(args.workers), *flags) as (port, proc):
         asyncio.run(soak(port, proc, args.seconds, args.clients, args.workers))

@@ -190,3 +190,17 @@ app = limiter.with_pressure("/internal/pressure")
 ```
 
 GET returns active and waiting counts, their limits, total rejections and the subset that timed out. HEAD returns headers only. Queries bypass this worker’s application queue but still require an available server connection. The endpoint has no built-in authentication. Restrict it to your monitoring network or wrap the entire app in access control. You can also call limiter.snapshot() without mounting a route. Counters reset on worker restart and represent only the responding worker.
+
+## Tune mixed HTTP traffic
+
+From a build of this checkout, try the following on a Linux worker with short timers and streaming endpoints.
+
+```sh
+pulse-asgi main:app --workers 1 --starts-per-turn 2 --precise-timers --coalesce-streams
+```
+
+- **Fair starts.** Limit new HTTP application calls per loop turn so in-flight streams can progress between bursts. This is a scheduling budget, not the maximum number of requests in flight. An overloaded queue can increase waiting time. Existing connection limits and request deadlines still apply.
+- **Precise timers.** A worker-local monotonic Linux timerfd schedules positive relative waits up to one second. Debug mode, long waits and a saturated 65,536-entry timer heap use the normal loop. This mode can use more CPU and needs timerfd support.
+- **Stream coalescing.** Blood combines small immutable HTTP/1.1 fragments into bounded chunks. The first fragment can wait for the shared two-millisecond flush timer. Completion, pressure or 32 fragments trigger a flush. Event-loop stalls can increase that wait. Keep this disabled when immediate first bytes matter. The unbuffered switch bypasses this batching.
+
+All three controls are opt-in. Drop the flags to return to the previous defaults. In the mixed-traffic GitHub workflow, select the precise profile for these three settings, then choose full for the six-server comparison or paired for six alternating runs against Granian. See environment.json for the actual flags. Always compare the same runner, traffic mix, error count and concurrency.

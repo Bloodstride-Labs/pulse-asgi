@@ -44,8 +44,23 @@ class ParserCallbacks:
             setattr(self, name, partial(dispatch, op, state))
 
 
+class FairStarts:
+    """Let timers and stream continuations advance between bursts of new handlers."""
+    def __init__(self, loop, width):
+        self.loop = loop
+        self.tickets = asyncio.Semaphore(width)
+
+    async def __call__(self, fn, scope, receive, send):
+        if scope["type"] == "http":
+            await self.tickets.acquire()
+            self.loop.call_soon(self.tickets.release)
+        return await fn(scope, receive, send)
+
+
 class Protocol(asyncio.Protocol):
     def __init__(self, worker):
+        if worker.get("starts_per_turn") and not isinstance(worker["invoke"], FairStarts):
+            worker["invoke"] = FairStarts(worker["loop"], worker["starts_per_turn"])
         state = {"worker": worker}
         for op, name in enumerate(("connection_made", "data_received", "connection_lost",
                                   "pause_writing", "resume_writing", "eof_received"), 1):

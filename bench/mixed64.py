@@ -51,8 +51,16 @@ def wheel_info(name):
     return dict(version=package.version,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest())
 
 
+def candidate_flags():
+    if os.environ.get("PULSE_TIMERS") == "precise":
+        return ["--precise-timers", "--coalesce-streams", "--starts-per-turn", "2"]
+    return []
+
+
 async def sample(folder, server, cpu, rep, position, windows):
     command = COMMANDS["pulse" if server in VERSIONS else server].format(app="bench.apps:fast")
+    if server=="candidate":
+        command += "".join(" "+flag for flag in candidate_flags())
     env = os.environ.copy()
     env.pop("PYTHONPATH",None)
     if server in VERSIONS:
@@ -114,13 +122,16 @@ async def study(folder,components):
     cpu,clients,siblings = topology()
     wheels = {s:wheel_info(s) for s in VERSIONS}
     order = schedule()
-    if components:
+    if os.environ.get("PULSE_TRIAL") == "paired":
+        order = [["candidate", "granian"], ["granian", "candidate"]] * 3
+        windows = [("mixed", n, 3) for n in LEVELS]
+    elif components:
         order = [order[0]]
         windows = [(case,n,2) for case in ("json","upload","stream","delay") for n in LEVELS]
     else:
         windows = [("mixed",n,5 if n==64 else 2) for n in LEVELS]
     folder.mkdir(exist_ok=False,parents=True)
-    meta = dict(platform=platform.platform(),python=sys.version,server_cpu=cpu,client_cpus=clients,
+    meta = dict(timer_mode=os.environ.get("PULSE_TIMERS", "standard"), platform=platform.platform(),python=sys.version,server_cpu=cpu,client_cpus=clients,
                 siblings=siblings,schedule=order,windows=windows,warmup="1 s mixed, 64 clients",
                 cpu=next(l.strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
                          if l.startswith("model name")),commands=COMMANDS,wheels=wheels,
@@ -129,6 +140,7 @@ async def study(folder,components):
                 "h11","wsproto","uvicorn","granian","hypercorn","aiohttp","psutil")},
                 sources={name:hashlib.sha256(Path("bench",name).read_bytes()).hexdigest()
                          for name in ("apps.py","run.py","mixed64.py")})
+    meta["candidate_flags"] = candidate_flags()
     (folder/"environment.json").write_text(json.dumps(meta,indent=2,sort_keys=True)+"\n")
     os.sched_setaffinity(0,clients)
     for rep,servers in enumerate(order,1):
