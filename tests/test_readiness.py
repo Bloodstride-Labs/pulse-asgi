@@ -124,3 +124,36 @@ def test_pool_wait_uses_monotonic_deadline(monkeypatch):
                                 ([0], 1, 0), ([1], 1, float("nan")), ([1], 1, -1)]:
         with pytest.raises(ValueError):
             readiness.pool_status(".", pids, minimum=minimum, wait=wait)
+
+def test_stability_is_per_worker(monkeypatch):
+    from types import SimpleNamespace
+    from pulse_asgi import readiness
+
+    clock = [0.0]
+    def sleep(t):
+        clock[0] += t
+    monkeypatch.setattr(readiness, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    monkeypatch.setattr(readiness, "ready", lambda _, pid: pid == (1 if clock[0] < .1 else 2))
+    result = readiness.pool_status(".", [1, 2], minimum=1, wait=.2, stable_for=.15)
+    assert result["ready_pids"] == [2] and not result["ready"] and result["stable_pids"] == []
+    assert readiness.pool_status(".", [1, 2], minimum=1, wait=.3, stable_for=.15)["stable_pids"] == [2]
+    for value in [-1, True, 3, float("nan")]:
+        with pytest.raises(ValueError):
+            readiness.pool_status(".", [1], wait=1, stable_for=value)
+
+
+def test_stable_live_pool_after_restart(tmp_path):
+    from pulse_asgi.readiness import pool_status
+
+    tmp_path.chmod(0o700)
+    with server(APP, "--workers", "2", "--no-lifespan", "--ready-dir", str(tmp_path)) as (_, proc):
+        parent = psutil.Process(proc.pid)
+        wait_for(lambda: len(parent.children()) == 2)
+        pids = [p.pid for p in parent.children()]
+        assert pool_status(tmp_path, pids, wait=5, stable_for=.15)["ready"]
+        psutil.Process(pids[0]).kill()
+        wait_for(lambda: not ready(tmp_path, pids[0]))
+        assert not pool_status(tmp_path, pids, wait=.2, stable_for=.1)["ready"]
+        wait_for(lambda: len(parent.children()) == 2 and all(c.pid != pids[0] for c in parent.children()))
+        new = [p.pid for p in parent.children()]
+        assert pool_status(tmp_path, new, wait=5, stable_for=.15)["ready"]

@@ -163,3 +163,7 @@ python -m pulse_asgi.access_report --window-lines 1000 --max-failure-ppm 10000 -
 ```
 
 Each non-overlapping block of 1,000 input lines emits one JSON summary, including a final partial block. The example allows up to 1% failures among valid requests. A violation in any block, an empty input, or a block without valid requests fails the command. Strict mode also fails on skipped lines. Windows follow input order, not elapsed time. Percentiles use millisecond upper bounds and overflow above ten seconds. Storage is one histogram and the current input line. Paths and request bodies are excluded.
+
+## Require sustained readiness before routing traffic
+
+Run `python -m pulse_asgi.readiness /run/pulse 1234 1235 --minimum 2 --wait 15 --stable-for 3 --json` with the actual worker IDs and private marker directory. A worker must have a ready marker at every poll for the requested interval. Rotating workers cannot satisfy the threshold by alternating. A missed observation resets that worker alone. The result separates currently ready PIDs from stable PIDs. Refresh the PID list after a restart. Polling cannot detect interruptions between samples. Omitting the stability interval keeps the immediate probe behavior.
