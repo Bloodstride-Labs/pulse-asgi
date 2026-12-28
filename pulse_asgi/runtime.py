@@ -44,6 +44,35 @@ class ParserCallbacks:
             setattr(self, name, partial(dispatch, op, state))
 
 
+class HeaderBatch:
+    """Amortize FFI entries without retaining any header across a parser feed."""
+    __slots__ = ("state", "pending", "on_url", "on_body")
+
+    def __init__(self, state):
+        self.state = state
+        self.pending = []
+        self.on_url = partial(dispatch, 40, state)
+        self.on_body = partial(dispatch, 43, state)
+
+    def on_header(self, name, value):
+        self.pending.append((name, value))
+        if len(self.pending) == 8:
+            self.flush()
+
+    def flush(self):
+        if self.pending:
+            batch, self.pending = self.pending, []
+            dispatch(45, self.state, batch)
+
+    def on_headers_complete(self):
+        self.flush()
+        dispatch(42, self.state)
+
+    def on_message_complete(self):
+        self.flush()
+        dispatch(44, self.state)
+
+
 class Protocol(asyncio.Protocol):
     def __init__(self, worker):
         state = {"worker": worker}
