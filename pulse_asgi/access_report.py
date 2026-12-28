@@ -53,14 +53,65 @@ def summarize(lines):
                 p99_ms_upper=percentile(99), above_10s=overflow)
 
 
+def windows(lines, size, *, max_failure_ppm=1000000, p95_ms=None, strict=False):
+    """Evaluate consecutive input windows without retaining request bodies or paths."""
+    if type(size) is not int or size < 1:
+        raise ValueError("Expected a positive window size")
+    if type(max_failure_ppm) is not int or not 0 <= max_failure_ppm <= 1000000:
+        raise ValueError("Expected integer parts per million")
+    if p95_ms is not None and (type(p95_ms) is not int or p95_ms < 0):
+        raise ValueError("Expected nonnegative milliseconds")
+    from itertools import islice
+    events = iter(lines)
+    start = 1
+    while True:
+        report = summarize(islice(events, size))
+        valid = report["requests"]
+        consumed = valid + report["skipped"]
+        if not consumed:
+            break
+        reasons = []
+        if not valid:
+            reasons.append("empty")
+        if strict and report["skipped"]:
+            reasons.append("malformed")
+        if report["failures"] * 1000000 > valid * max_failure_ppm:
+            reasons.append("failure_rate")
+        upper = report["p95_ms_upper"]
+        if p95_ms is not None and (upper is None or upper > p95_ms):
+            reasons.append("p95")
+        yield dict(report, first_line=start, last_line=start + consumed - 1,
+                   partial=consumed < size, violations=reasons)
+        if consumed < size:
+            break
+        start += size
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-failures", type=int)
     parser.add_argument("--p95-ms", type=int)
     parser.add_argument("--strict", action="store_true", help="Fail if any input line was skipped")
+    parser.add_argument("--window-lines", type=int, help="Emit one report per input block, including a short tail")
+    parser.add_argument("--max-failure-ppm", type=int, help="Maximum failures per million valid requests")
     args = parser.parse_args()
     if any(x is not None and x < 0 for x in (args.max_failures, args.p95_ms)):
         parser.error("limits must be nonnegative")
+    if args.max_failure_ppm is not None and not 0 <= args.max_failure_ppm <= 1000000:
+        parser.error("failure rate must be between 0 and 1000000")
+    if args.window_lines is not None:
+        if args.window_lines < 1 or args.max_failures is not None:
+            parser.error("use a positive window size and --max-failure-ppm instead of --max-failures")
+        seen = failed = False
+        limit = 1000000 if args.max_failure_ppm is None else args.max_failure_ppm
+        for report in windows(sys.stdin, args.window_lines, max_failure_ppm=limit,
+                              p95_ms=args.p95_ms, strict=args.strict):
+            seen = True
+            failed |= bool(report["violations"])
+            print(json.dumps(report, sort_keys=True), flush=True)
+        return int(not seen or failed)
+    if args.max_failure_ppm is not None:
+        parser.error("--max-failure-ppm requires --window-lines")
     result = summarize(sys.stdin)
     print(json.dumps(result, sort_keys=True))
     return int(not result["requests"] or (args.strict and result["skipped"] > 0)

@@ -153,3 +153,11 @@ Everyone who uses AI to write or edit any part of the code, PR title or PR descr
 ## More from Bloodstride Labs
 
 If Pulse ASGI helps your work, [star the repository](https://github.com/Bloodstride-Labs/pulse-asgi) to find it again. [Explore the other tools](https://bloodstride-labs.vercel.app/#projects) or [follow Bloodstride Labs](https://github.com/Bloodstride-Labs) for new projects.
+
+## Detect short service regressions
+
+```sh
+python -m pulse_asgi.access_report --window-lines 1000 --max-failure-ppm 10000 --p95-ms 250 --strict < access.ndjson
+```
+
+Each non-overlapping block of 1,000 input lines emits one JSON summary, including a final partial block. The example allows up to 1% failures among valid requests. A violation in any block, an empty input, or a block without valid requests fails the command. Strict mode also fails on skipped lines. Windows follow input order, not elapsed time. Percentiles use millisecond upper bounds and overflow above ten seconds. Storage is one histogram and the current input line. Paths and request bodies are excluded.
