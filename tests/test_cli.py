@@ -1,0 +1,47 @@
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+
+class ConfigReport(unittest.TestCase):
+    def inspect(self, *opts):
+        return subprocess.run(
+            [sys.executable, "-m", "pulse_asgi", "absent_service:app",
+             "--check-config", *opts], text=True, capture_output=True,
+            env={**os.environ, "CONFIG_TEST": "private-sentinel"}, timeout=12)
+
+    def test_defaults_and_stability(self):
+        r = self.inspect()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.inspect().stdout, r.stdout)
+        self.assertNotIn("private-sentinel", r.stdout)
+        c = json.loads(r.stdout)
+        self.assertEqual((c["port"], c["workers"], c["limit"]), (8000, 1, 512))
+        self.assertEqual(c["max_body"], 16777216)
+
+    def test_multi_worker(self):
+        r = self.inspect("--workers", "2", "--limit", "128", "--read-timeout", ".25",
+                         "--max-message", "5000", "--no-lifespan")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        c = json.loads(r.stdout)
+        self.assertEqual(c["nominal_connection_limit"], 256)
+        self.assertEqual(c["read_timeout"], .25)
+        self.assertEqual(c["max_message"], 5000)
+        self.assertFalse(c["lifespan"])
+
+    def test_invalid(self):
+        for flag, value in [("--port", "65536"), ("--workers", "0"), ("--grace", "nan")]:
+            r = self.inspect(flag, value)
+            self.assertEqual(r.returncode, 2)
+            self.assertEqual(r.stdout, "")
+            self.assertIn(flag.lstrip("-"), r.stderr)
+
+    def test_startup_errors(self):
+        for app, port, why in [("main", "8000", "module:app"),
+                               ("main:app", "65536", "--port in 1..65535")]:
+            result = subprocess.run([sys.executable, "-m", "pulse_asgi", app, "--port", port],
+                                    capture_output=True, text=True, timeout=12)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(why, result.stderr.splitlines()[-1])

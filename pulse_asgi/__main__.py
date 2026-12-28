@@ -2,11 +2,11 @@
 import argparse
 import asyncio
 import importlib
+import json
 import logging
 import math
 import os
 import sys
-from .runtime import _drive
 
 
 def positive(value):
@@ -40,11 +40,26 @@ def main():
     p.add_argument("--unbuffered", action="store_true", help="write each HTTP chunk directly to the transport")
     p.add_argument("--log-level", choices=["info", "warning", "error"], default="info")
     p.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--check-config", action="store_true",
+                   help="Validate arguments and print JSON without loading the application")
     args = p.parse_args()
-    logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(process)d %(levelname)s %(message)s")
     module, _, name = args.application.partition(":")
-    if not module or not name or args.port > 65535:
-        p.error("expected module:app and port in 1..65535")
+    if not module or not name or ":" in name:
+        p.error("expected application in module:app form")
+    if args.port > 65535:
+        p.error("expected --port in 1..65535")
+    if args.check_config:
+        fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
+                  "max_body", "max_message", "keep_alive", "read_timeout",
+                  "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
+                  "grace", "lifespan", "access_log", "unbuffered", "log_level")
+        report = {key: getattr(args, key) for key in fields}
+        report["nominal_connection_limit"] = args.workers * args.limit
+        print(json.dumps(report, sort_keys=True, indent=2))
+        return
+    del args.check_config
+    from .runtime import _drive
+    logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(process)d %(levelname)s %(message)s")
     sys.path.insert(0, os.getcwd())
     config = vars(args)
     if args.workers > 1 and not args.child:
