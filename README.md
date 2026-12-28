@@ -68,6 +68,18 @@ python -m pulse_asgi main:app --workers 2 --limit 128 --check-config
 
 The JSON report includes timeouts, request limits and a nominal capacity of 256 connections. Each process has its own limit of 128. Traffic can be uneven. The command validates arguments without importing the application, starting a supervisor or opening a socket. It cannot confirm that the app exists or that the port is free. Invalid options exit with status 2.
 
+## Gate a deployment on observed HTTP traffic
+
+Run the following from a current source build with a log captured using --access-log-json.
+
+~~~sh
+python -m pulse_asgi.access_report --max-failures 0 --p95-ms 250 < service.log
+~~~
+
+The report counts statuses, accepted body bytes, disconnects, errors and skipped lines. Each latency percentile is a nearest-rank upper bound rounded up to a whole millisecond. Percentiles beyond ten seconds are null and fail a configured p95 limit. The histogram stays fixed in size. No input lines are echoed. Exit 1 indicates a breached threshold or no valid records. Use --strict for pure JSONL to fail on any skipped line. Ordinary server diagnostics can share stderr, so inspect skipped before drawing conclusions. This is an application measure, not network latency.
+
+On Linux, run `python -m tests.soak --seconds 90 --workers 2 --clients 32` from the development checkout to check the loopback FastAPI service under mixed uploads, streams, delayed reads and JSON requests. The test reports valid responses by route and samples the worker processes for resource growth.
+
 ## Structured access logs
 
 Use `--access-log-json` from the current checkout for redacted per-request status, elapsed time, response bytes, outcome and process ID on stderr. See [field definitions and limitations](docs/operations.md#json-access-records). The option is off by default.
