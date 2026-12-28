@@ -51,6 +51,16 @@ Press Ctrl+C in the first terminal to stop the server.
 
 For the repository’s unchanged framework fixtures, install the benchmark requirements and run `pulse-asgi bench.apps:star` or `pulse-asgi bench.apps:fast` from a clean checkout with the installed wheel. Use `--no-lifespan` only for apps without lifespan support. Startup failures stop the worker.
 
+## Inspect a deployment before startup
+
+From a checkout of this branch, run the following command before launching a service.
+
+~~~sh
+python -m pulse_asgi main:app --workers 2 --limit 128 --check-config
+~~~
+
+The JSON report includes timeouts, request limits and a nominal capacity of 256 connections. Each process has its own limit of 128. Traffic can be uneven. The command validates arguments without importing the application, starting a supervisor or opening a socket. It cannot confirm that the app exists or that the port is free. Invalid options exit with status 2.
+
 ## How it works
 
 | Source | Responsibility |
