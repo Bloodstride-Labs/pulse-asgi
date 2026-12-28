@@ -1,0 +1,88 @@
+import asyncio
+import os
+import socket
+from pathlib import Path
+
+import psutil
+import pytest
+from pulse_asgi.readiness import WorkerReadiness, ready
+from .test_apps import server
+from .test_protocol import dial, wait_for
+
+APP = "tests.test_readiness:stream"
+
+
+async def stream(scope, receive, send):
+    gate = Path(os.environ["TEST_GATE"])
+    await send({"type": "http.response.start", "status": 200})
+    await send({"type": "http.response.body", "body": b"first", "more_body": True})
+    try:
+        while not gate.exists():
+            await asyncio.sleep(.01)
+        await send({"type": "http.response.body", "body": b"last"})
+    except asyncio.CancelledError:
+        gate.with_suffix(".cancelled").touch()
+        raise
+
+
+def test_probe_rejects_stale_and_unsafe_markers(tmp_path):
+    tmp_path.chmod(0o700)
+    marker = tmp_path / f"{os.getpid()}.ready"
+    marker.touch()
+    assert not ready(tmp_path, os.getpid())
+    lease = WorkerReadiness(tmp_path)
+    lease.publish()
+    assert ready(tmp_path, os.getpid())
+    lease.withdraw()
+    lease.withdraw()
+    assert not marker.exists()
+    tmp_path.chmod(0o755)
+    with pytest.raises(PermissionError):
+        lease.publish()
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("finish", [True, False])
+def test_stream_drain_and_timeout(tmp_path, finish):
+    tmp_path.chmod(0o700)
+    gate = tmp_path / "finish"
+    with server(APP, "--no-lifespan", "--ready-dir", str(tmp_path),
+                "--grace", "5" if finish else ".35", env={"TEST_GATE": str(gate)}) as (port, proc):
+        wait_for(lambda: ready(tmp_path, proc.pid))
+        with dial(port) as client:
+            client.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            data = b""
+            while b"first" not in data:
+                part = client.recv(4096)
+                assert part
+                data += part
+            proc.terminate()
+            wait_for(lambda: not ready(tmp_path, proc.pid))
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=1) as second:
+                    second.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    reply = second.recv(256)
+                    assert not reply or reply.startswith(b"HTTP/1.1 503")
+            except (ConnectionRefusedError, ConnectionResetError, BrokenPipeError):
+                pass
+            if finish:
+                gate.touch()
+            assert proc.wait(6) == 0
+            remaining = client.makefile("rb").read()
+            assert (b"last" in remaining) == finish
+            assert gate.with_suffix(".cancelled").exists() != finish
+        assert not list(tmp_path.glob("*.ready"))
+
+
+def test_worker_restart_excludes_dead_pid(tmp_path):
+    tmp_path.chmod(0o700)
+    with server(APP, "--workers", "2", "--no-lifespan", "--ready-dir", str(tmp_path)) as (_, proc):
+        parent = psutil.Process(proc.pid)
+        def live():
+            return {p.pid for p in parent.children() if ready(tmp_path, p.pid)}
+        wait_for(lambda: len(live()) == 2)
+        assert not ready(tmp_path, proc.pid)
+        dead = parent.children()[0]
+        dead.kill()
+        wait_for(lambda: not ready(tmp_path, dead.pid) and len(live()) == 2)
+    assert all(not ready(tmp_path, int(p.stem)) for p in tmp_path.glob("*.ready"))

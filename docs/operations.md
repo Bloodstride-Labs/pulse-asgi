@@ -41,6 +41,21 @@ From the Defaults table below, `--workers` defaults to 1 and `--limit` defaults 
 
 In the example above, the database must allow at least 20 connections for this service alone, and a load test that opens 200 connections may still see 503s if more than 128 of them land on one worker.
 
+## Per-worker readiness and drain
+
+Use an existing local directory owned by the service user with mode 0700. Give each service a separate directory on a filesystem with local flock semantics. From a current Linux build:
+
+~~~sh
+mkdir -m 700 ./pulse-ready
+pulse-asgi main:app --ready-dir ./pulse-ready --grace 20
+~~~
+
+In another terminal run `python -m pulse_asgi.readiness ./pulse-ready WORKER_PID` with the actual numeric PID. Exit zero means that worker is ready. Use the worker PID, not the supervisor PID. A multi-worker service can require all expected workers or a minimum count. Probe only PIDs belonging to the current service. No HTTP path or extra network port is exposed.
+
+After lifespan startup and binding the listener, each worker holds an exclusive lock on its own PID marker. SIGTERM and SIGINT release it before the listener closes. New connections may be refused or rejected during the transition. Existing streams get up to the grace period, then outstanding tasks are cancelled. The supervisor still enforces its outer deadline. This is a readiness check, not a liveness check for a stalled event loop.
+
+Never use file existence alone. A hard kill can leave an unlocked marker, which the probe treats as not ready. A private directory is required. The optional flag is disabled by default. The configuration-only command does not create or lock files.
+
 ## TLS and WebSockets
 
 Terminate HTTPS at a reverse proxy on the same host. Bind the worker to loopback. A minimal Caddy configuration for a domain you control is

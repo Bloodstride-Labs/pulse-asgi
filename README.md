@@ -65,6 +65,10 @@ The JSON report includes timeouts, request limits and a nominal capacity of 256 
 
 Use `--access-log-json` from the current checkout for redacted per-request status, elapsed time, response bytes, outcome and process ID on stderr. See [field definitions and limitations](docs/operations.md#json-access-records). The option is off by default.
 
+## Graceful worker drain
+
+Use `--ready-dir` from a current Linux build to signal readiness locally after startup and withdraw it before shutting the listener. Probe the worker lock during deployments. See [readiness and drain](docs/operations.md#per-worker-readiness-and-drain) for the command, permissions, grace period and multi-worker semantics.
+
 ## How it works
 
 | Source | Responsibility |

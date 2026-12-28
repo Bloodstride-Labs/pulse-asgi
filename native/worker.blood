@@ -93,10 +93,15 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
     }
     if pc == 2 {
         set(w, c"server", value)
+        if flag(w, c"readiness") && Py.truth(run(get(w, c"stop"), c"is_set")) == 0 {
+            let _ = run(get(w, c"readiness"), c"publish")
+        }
         log_msg(c"info", c"listening on %s", Py.attr(value, c"sockets"))
         return Py.step(3, run(get(w, c"stop"), c"wait"))
     }
     if pc == 3 {
+        // Withdraw readiness before closing listeners. In-flight tasks keep their grace budget.
+        if flag(w, c"readiness") { let _ = run(get(w, c"readiness"), c"withdraw") }
         set(w, c"stopping", Py.yes(1))
         let _ = run(get(w, c"server"), c"close")
         let active = one(builtin(c"list"), run(get(w, c"active"), c"values"))
