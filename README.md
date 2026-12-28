@@ -167,3 +167,14 @@ Each non-overlapping block of 1,000 input lines emits one JSON summary, includin
 ## Require sustained readiness before routing traffic
 
 Run `python -m pulse_asgi.readiness /run/pulse 1234 1235 --minimum 2 --wait 15 --stable-for 3 --json` with the actual worker IDs and private marker directory. A worker must have a ready marker at every poll for the requested interval. Rotating workers cannot satisfy the threshold by alternating. A missed observation resets that worker alone. The result separates currently ready PIDs from stable PIDs. Refresh the PID list after a restart. Polling cannot detect interruptions between samples. Omitting the stability interval keeps the immediate probe behavior.
+
+## Bound active HTTP requests
+
+```python
+from pulse_asgi.admission import AdmissionLimit
+from myservice import app as application
+
+app = AdmissionLimit(application, active=32, waiting=8, timeout=0.2, retry_after=1)
+```
+
+Each worker admits up to 32 active HTTP calls and eight waiters. The example gives a waiter 200 ms to acquire a slot. Overflow and queue timeouts return an empty 503 with Retry-After in seconds. Active calls hold a slot through streaming and cleanup. Caller cancellation and application exceptions release it. WebSocket and lifespan scopes pass through. Use one instance per event loop. This complements the server connection limit. The running and queued counters are instantaneous, rejected counts all refusals, and expired counts only queue timeouts.
