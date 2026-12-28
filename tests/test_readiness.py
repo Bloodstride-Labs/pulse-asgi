@@ -86,3 +86,41 @@ def test_worker_restart_excludes_dead_pid(tmp_path):
         dead.kill()
         wait_for(lambda: not ready(tmp_path, dead.pid) and len(live()) == 2)
     assert all(not ready(tmp_path, int(p.stem)) for p in tmp_path.glob("*.ready"))
+
+def test_pool_probe_live_processes_and_cli(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pulse_asgi.readiness import pool_status
+
+    tmp_path.chmod(0o700)
+    with server(APP, "--workers", "2", "--no-lifespan", "--ready-dir", str(tmp_path)) as (_, proc):
+        parent = psutil.Process(proc.pid)
+        wait_for(lambda: len(parent.children()) == 2)
+        pids = [p.pid for p in parent.children()]
+        result = pool_status(tmp_path, pids, wait=4)
+        assert result["ready"] and result["ready_pids"] == pids
+        command = [sys.executable, "-m", "pulse_asgi.readiness", str(tmp_path), *map(str, pids), str(proc.pid)]
+        check = subprocess.run([*command, "--minimum", "2", "--json"], capture_output=True, timeout=5)
+        assert check.returncode == 0
+        assert json.loads(check.stdout)["unready_pids"] == [proc.pid]
+        assert subprocess.run(command, timeout=5).returncode == 1
+        assert subprocess.run([*command, "--minimum", "4"], timeout=5).returncode == 2
+    assert not pool_status(tmp_path, pids, minimum=1, wait=.01)["ready"]
+
+
+def test_pool_wait_uses_monotonic_deadline(monkeypatch):
+    from pulse_asgi import readiness
+    from types import SimpleNamespace
+
+    now = [0.]
+    def sleep(delay):
+        now[0] += delay
+    monkeypatch.setattr(readiness, "time", SimpleNamespace(monotonic=lambda: now[0], sleep=sleep))
+    monkeypatch.setattr(readiness, "ready", lambda path, pid: pid == 1 or now[0] >= .1)
+    assert not readiness.pool_status(".", [1, 2], wait=.04)["ready"]
+    assert readiness.pool_status(".", [1, 2], wait=.2)["ready"]
+    for pids, minimum, wait in [([], None, 0), ([1, 1], 1, 0), ([1], 0, 0),
+                                ([0], 1, 0), ([1], 1, float("nan")), ([1], 1, -1)]:
+        with pytest.raises(ValueError):
+            readiness.pool_status(".", pids, minimum=minimum, wait=wait)
