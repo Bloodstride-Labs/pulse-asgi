@@ -23,8 +23,20 @@ priv fn drain_output(s: u64) needs { Py } {
     let parts = get(s, c"output")
     if parts == Py.nil() { return }
     set(s, c"output", Py.nil())
+    let n = get(s,c"queued")
     set(s, c"queued", Py.num(0))
-    write(s, send_to(Py.bytes(c""), c"join", parts))
+    if flag(s,c"coalesce") {
+        let head = get(s,c"pending_head")
+        set(s,c"pending_head",Py.nil())
+        let line = Py.format(Py.bytes(c"%x\r\n"),n)
+        let prefix = if head==Py.nil() { line } else { Py.add(head,line) }
+        let tail = if flag(s,c"last_chunk") { Py.bytes(c"\r\n0\r\n\r\n") } else { Py.bytes(c"\r\n") }
+        set(s,c"last_chunk",Py.yes(0))
+        let data = send_to(Py.bytes(c""),c"join",parts)
+        write(s,Py.concat3(prefix,data,tail))
+    } else {
+        write(s, send_to(Py.bytes(c""), c"join", parts))
+    }
 }
 
 priv fn flush_batch(w: u64) needs { Py } {
@@ -61,4 +73,19 @@ priv fn enqueue_chunk(s: u64, line: u64, body: u64, size: i64) needs { Py } {
     append(parts, Py.bytes(c"\r\n"))
     set(s, c"queued", Py.num(queued))
     if queued >= 12288 || Py.size(parts) >= 96 { drain_output(s) }
+}
+
+// Aggregate payload bytes. The shared flush timer bounds time to first output.
+priv fn enqueue_payload(s: u64, head: u64, body: u64, size: i64) needs { Py } {
+    let parts=get(s,c"output")
+    if parts==Py.nil() {
+        register_output(s)
+        parts=Py.list()
+        set(s,c"output",parts)
+        set(s,c"pending_head",head)
+    }
+    let queued=Py.integer(get(s,c"queued"))+size
+    append(parts,body)
+    set(s,c"queued",Py.num(queued))
+    if queued>=12288 || Py.size(parts)>=32 { drain_output(s) }
 }

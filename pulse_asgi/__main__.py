@@ -48,8 +48,8 @@ def main():
     p.add_argument("--ready-dir", help="Existing private directory for per-worker readiness locks")
     p.add_argument("--precise-timers", action="store_true",
                    help="Use a worker-local Linux timerfd for short relative timers")
-    p.add_argument("--coalesce-streams", action="store_true")
-    p.add_argument("--defer-http", action="store_true")
+    p.add_argument("--coalesce-streams", action="store_true",
+                   help="Combine small HTTP/1.1 body fragments in bounded chunks")
     args = p.parse_args()
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
@@ -60,7 +60,7 @@ def main():
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
-                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers")
+                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams")
         report = {key: getattr(args, key) for key in fields}
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))

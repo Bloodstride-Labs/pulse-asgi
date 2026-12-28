@@ -77,6 +77,7 @@ priv fn connected(s: u64, transport: u64) needs { Py } {
     set(s, c"transport", transport)
     set(s, c"write", Py.attr(transport, c"write"))
     set(s, c"queued", Py.num(0))
+    set(s, c"coalesce", get(w,c"coalesce_streams"))
     set(s, c"on_done", callback(12, s))
     set(s, c"exchange", Py.dict())
     let active = get(w, c"active")
@@ -125,6 +126,7 @@ priv fn lost(s: u64) needs { Py } {
     set(s, c"on_done", Py.nil())
     set(s, c"batch", Py.nil())
     set(s, c"output", Py.nil())
+    set(s, c"pending_head", Py.nil())
     set(s, c"write", Py.nil())
     set(s, c"pipeline", Py.nil())
     set(s, c"parsing", Py.nil())
@@ -187,7 +189,7 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     // custom task factories and avoid recursion on pipelined requests.
     // When a response spans multiple sends, let ready continuations run
     // before another read callback can execute an entire application inline.
-    let immediate = !flag(w,c"defer_http") && !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
+    let immediate = !flag(w, c"streams") && !flag(s, c"ws") && !flag(s, c"pipeline") && run(reactor, c"get_task_factory") == Py.nil()
     let task = if immediate { two(get(w, c"eager"), reactor, co) } else { new_task(w, co) }
     set(x, c"task", task)
     if immediate && Py.truth(run(task, c"done")) == 1 {

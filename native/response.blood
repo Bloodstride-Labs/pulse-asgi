@@ -178,15 +178,16 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
     if prefix != Py.nil() { set(x, c"prefix", Py.nil()) }
     if chunked {
         if more && size > 0 && size <= 4096 &&
-           (prefix == Py.nil() || flag(get(s,c"worker"),c"coalesce_streams")) &&
+           (prefix == Py.nil() || flag(s,c"coalesce")) &&
            flag(x, c"buffer_output") && !flag(s, c"blocked") && Py.immutable_bytes(body) == 1 {
-            let line = size_line(x, size)
-            enqueue_chunk(s, if prefix == Py.nil() { line } else { Py.add(prefix,line) }, body, size)
+            if flag(s,c"coalesce") { enqueue_payload(s,prefix,body,size) }
+            else { enqueue_chunk(s,size_line(x,size),body,size) }
             return
         }
         if flag(s, c"output") {
             if !more && size == 0 {
-                append(get(s, c"output"), Py.bytes(c"0\r\n\r\n"))
+                if flag(s,c"coalesce") { set(s,c"last_chunk",Py.yes(1)) }
+                else { append(get(s, c"output"), Py.bytes(c"0\r\n\r\n")) }
                 drain_output(s)
                 finish_response(s, x)
                 return
