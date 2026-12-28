@@ -56,6 +56,18 @@ After lifespan startup and binding the listener, each worker holds an exclusive 
 
 Never use file existence alone. A hard kill can leave an unlocked marker, which the probe treats as not ready. A private directory is required. The optional flag is disabled by default. The configuration-only command does not create or lock files.
 
+### Probe a worker pool during a rollout
+
+Supply only current worker PIDs from the process manager. For example, require two of three workers within ten seconds:
+
+~~~sh
+python -m pulse_asgi.readiness ./pulse-ready 1201 1202 1203 --minimum 2 --wait 10 --json
+~~~
+
+By default all supplied workers must be ready. The command checks once unless a positive wait is set. Exit status 0 means ready, 1 means below the requested minimum and 2 means invalid arguments. The JSON report lists ready and unready PIDs. Empty or duplicated PID lists are rejected. Polling uses a monotonic deadline, up to 3600 seconds. A single PID still works without any options.
+
+A probe samples each lock in turn. It does not promise simultaneous readiness or detect stalled event loops. Refresh the PID list after worker replacement. Set the threshold to reflect the service capacity you actually need.
+
 ## TLS and WebSockets
 
 Terminate HTTPS at a reverse proxy on the same host. Bind the worker to loopback. A minimal Caddy configuration for a domain you control is

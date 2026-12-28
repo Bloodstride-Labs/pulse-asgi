@@ -72,6 +72,10 @@ The JSON report includes timeouts, request limits and a nominal capacity of 256 
 
 Use `--access-log-json` from the current checkout for redacted per-request status, elapsed time, response bytes, outcome and process ID on stderr. See [field definitions and limitations](docs/operations.md#json-access-records). The option is off by default.
 
+## Gate a rollout on worker readiness
+
+The checkout now supports a bounded wait and a JSON report for multiple workers. Run `python -m pulse_asgi.readiness ./pulse-ready 1201 1202 --minimum 2 --wait 10 --json` with the actual child PIDs. See [pool readiness](docs/operations.md#probe-a-worker-pool-during-a-rollout) for exit codes and limitations. These source features are newer than the published alpha wheel.
+
 ## Graceful worker drain
 
 Use `--ready-dir` from a current Linux build to signal readiness locally after startup and withdraw it before shutting the listener. Probe the worker lock during deployments. See [readiness and drain](docs/operations.md#per-worker-readiness-and-drain) for the command, permissions, grace period and multi-worker semantics.

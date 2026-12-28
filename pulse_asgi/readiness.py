@@ -2,6 +2,9 @@
 import argparse
 import fcntl
 import logging
+import json
+import math
+import time
 import os
 import stat
 from pathlib import Path
@@ -75,9 +78,47 @@ class WorkerReadiness:
             self.fd = self.parent = None
 
 
-if __name__ == "__main__":
+def pool_status(directory, pids, *, minimum=None, wait=0):
+    """Poll a fixed worker set. Do not count duplicate PIDs or unrelated markers."""
+    pids = tuple(pids)
+    if not pids or any(type(pid) is not int or pid <= 0 for pid in pids):
+        raise ValueError("supply positive worker PIDs")
+    if len(set(pids)) != len(pids):
+        raise ValueError("duplicate worker PID")
+    if minimum is None:
+        minimum = len(pids)
+    if type(minimum) is not int or not 1 <= minimum <= len(pids):
+        raise ValueError("minimum must be between one and the number of workers")
+    if type(wait) not in (int, float) or not math.isfinite(wait) or not 0 <= wait <= 3600:
+        raise ValueError("wait must be between 0 and 3600 seconds")
+    deadline = time.monotonic() + wait
+    while True:
+        up, down = [], []
+        for pid in pids:
+            (up if ready(directory, pid) else down).append(pid)
+        passed = len(up) >= minimum
+        remaining = deadline - time.monotonic()
+        if passed or remaining <= 0:
+            return {"ready": passed, "minimum": minimum, "ready_pids": up, "unready_pids": down}
+        time.sleep(min(.05, remaining))
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory")
-    parser.add_argument("pid", type=int)
+    parser.add_argument("pids", type=int, nargs="+", metavar="PID")
+    parser.add_argument("--minimum", type=int, help="Required workers (default all supplied)")
+    parser.add_argument("--wait", type=float, default=0, help="Poll until ready or timeout in seconds")
+    parser.add_argument("--json", action="store_true", help="Print the final probe result")
     args = parser.parse_args()
-    raise SystemExit(0 if ready(args.directory, args.pid) else 1)
+    try:
+        report = pool_status(args.directory, args.pids, minimum=args.minimum, wait=args.wait)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+    return 0 if report["ready"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
