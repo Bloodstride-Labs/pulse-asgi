@@ -165,6 +165,10 @@ priv fn http_send(s: u64, x: u64, msg: u64) needs { Py } {
             if more { set(x, c"remaining", Py.num(remaining - size)) }
         }
     }
+    // Count accepted payload bytes once, excluding HEAD and chunk framing.
+    if flag(x, c"access_timed") {
+        set(x, c"access_bytes", Py.add(get(x, c"access_bytes"), Py.num(size)))
+    }
     if more && !flag(x, c"streaming") {
         let w = get(s, c"worker")
         set(w, c"streams", Py.num(Py.integer(get(w, c"streams")) + 1))

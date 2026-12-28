@@ -45,3 +45,8 @@ class ConfigReport(unittest.TestCase):
                                     capture_output=True, text=True, timeout=12)
             self.assertEqual(result.returncode, 2)
             self.assertIn(why, result.stderr.splitlines()[-1])
+
+    def test_json_access_mode(self):
+        result = self.inspect("--access-log-json")
+        self.assertTrue(json.loads(result.stdout)["access_log_json"])
+        self.assertEqual(self.inspect("--access-log", "--access-log-json").returncode, 2)

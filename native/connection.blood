@@ -57,6 +57,7 @@ priv fn write(s: u64, bytes: u64) needs { Py } {
 priv fn reject(s: u64, code: i64) needs { Py } {
     let x = get(s, c"exchange")
     if !flag(s, c"closed") && (!flag(x, c"started") || flag(x, c"prefix")) {
+        if flag(x, c"access_timed") { set(x, c"rejected_status", Py.num(code)) }
         let line = match code {
             408 => Py.bytes(c"HTTP/1.1 408 Request Timeout\r\n"),
             413 => Py.bytes(c"HTTP/1.1 413 Content Too Large\r\n"),
@@ -163,6 +164,11 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
     set(x, c"connection", s)
+    if flag(w, c"access_log_json") {
+        set(x, c"access_timed", Py.yes(1))
+        set(x, c"access_start", call(get(w, c"clock")))
+        set(x, c"access_bytes", Py.num(0))
+    }
     if flag(w, c"access_log") || flag(s, c"ws") { set(x, c"scope", spec) }
     if flag(s, c"ws") {
         set(x, c"inbox", call(aio(c"Queue")))
@@ -201,7 +207,10 @@ priv fn completed(x: u64, task: u64) needs { Py } {
     if flag(x, c"cancel") { let _ = run(get(x, c"cancel"), c"cancel") }
     let cancelled = Py.truth(run(task, c"cancelled")) == 1
     let err = if cancelled { Py.nil() } else { run(task, c"exception") }
-    if err != Py.nil() { log_msg(c"error", c"application error: %r", err) }
+    if flag(x, c"access_timed") {
+        let failed = if cancelled || err != Py.nil() { Py.yes(1) } else { Py.yes(0) }
+        let _ = Py.call(binding(c"_access_event"), x, failed, call(get(w, c"clock")), 0)
+    } else if err != Py.nil() { log_msg(c"error", c"application error: %r", err) }
     if flag(w, c"access_log") {
         let spec = get(x, c"scope")
         let _ = Py.call(Py.attr(binding(c"logger"), c"info"), Py.text(c"%s %r %s"), field(spec, c"method", Py.text(c"WS")), get(spec, c"path"), field(x, c"status", Py.text(c"-")))

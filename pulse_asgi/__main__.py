@@ -36,7 +36,10 @@ def main():
                          ("lifespan-timeout", 30), ("grace", 20)):
         p.add_argument("--" + key, type=seconds, default=default)
     p.add_argument("--no-lifespan", action="store_false", dest="lifespan")
-    p.add_argument("--access-log", action="store_true")
+    access = p.add_mutually_exclusive_group()
+    access.add_argument("--access-log", action="store_true")
+    access.add_argument("--access-log-json", action="store_true",
+                        help="Emit one redacted JSON event per application exchange on stderr")
     p.add_argument("--unbuffered", action="store_true", help="write each HTTP chunk directly to the transport")
     p.add_argument("--log-level", choices=["info", "warning", "error"], default="info")
     p.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
@@ -52,7 +55,7 @@ def main():
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
-                  "grace", "lifespan", "access_log", "unbuffered", "log_level")
+                  "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level")
         report = {key: getattr(args, key) for key in fields}
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))
