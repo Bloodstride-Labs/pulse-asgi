@@ -85,9 +85,14 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
     if pc <= 1 {
         let kw = Py.dict()
         set(kw, c"protocol_factory", two(symbol(c"functools", c"partial"), binding(c"Protocol"), w))
-        set(kw, c"host", get(w, c"host"))
-        set(kw, c"port", get(w, c"port"))
-        set(kw, c"reuse_port", get(w, c"child"))
+        if flag(w, c"listener") {
+            // The process manager already chose the address and bound the port.
+            set(kw, c"sock", get(w, c"listener"))
+        } else {
+            set(kw, c"host", get(w, c"host"))
+            set(kw, c"port", get(w, c"port"))
+            set(kw, c"reuse_port", get(w, c"child"))
+        }
         set(kw, c"backlog", get(w, c"backlog"))
         return Py.step(2, Py.named(Py.attr(get(w, c"loop"), c"create_server"), kw))
     }

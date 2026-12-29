@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import os
+import socket
 import sys
 
 
@@ -23,11 +24,31 @@ def seconds(value):
     return number
 
 
+def _listener(fd):
+    """Take ownership of the inherited descriptor in this CLI process."""
+    listener = socket.socket(fileno=fd)
+    try:
+        if (listener.family not in (socket.AF_INET, socket.AF_INET6)
+                or listener.type != socket.SOCK_STREAM
+                or listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1
+                or (hasattr(socket, "SO_PROTOCOL") and
+                    listener.getsockopt(socket.SOL_SOCKET, socket.SO_PROTOCOL) != socket.IPPROTO_TCP)):
+            raise ValueError("expected a listening IPv4 or IPv6 TCP socket")
+        listener.set_inheritable(False)
+        listener.setblocking(False)
+        return listener
+    except BaseException:
+        listener.close()
+        raise
+
+
 def main():
     p = argparse.ArgumentParser(prog="pulse-asgi")
     p.add_argument("application", metavar="module:app")
-    p.add_argument("--host", default="127.0.0.1")
-    for key, default in (("port", 8000), ("workers", 1), ("limit", 512),
+    p.add_argument("--host")
+    p.add_argument("--port", type=positive)
+    p.add_argument("--fd", type=positive, help="Use an inherited listening TCP descriptor (3 or higher)")
+    for key, default in (("workers", 1), ("limit", 512),
                          ("backlog", 2048), ("max-restarts", 5),
                          ("max-body", 16777216), ("max-message", 1048576)):
         p.add_argument("--" + key, type=positive, default=default)
@@ -56,7 +77,15 @@ def main():
     module, _, name = args.application.partition(":")
     if not module or not name or ":" in name:
         p.error("expected application in module:app form")
-    if args.port > 65535:
+    if args.fd is not None:
+        if args.fd < 3 or args.host is not None or args.port is not None:
+            p.error("--fd must be at least 3 and cannot be combined with --host or --port")
+    else:
+        if args.host is None:
+            args.host = "127.0.0.1"
+        if args.port is None:
+            args.port = 8000
+    if args.port is not None and args.port > 65535:
         p.error("expected --port in 1..65535")
     if args.check_config:
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
@@ -64,10 +93,24 @@ def main():
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
                   "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams", "starts_per_turn")
         report = {key: getattr(args, key) for key in fields}
+        if args.fd is not None:
+            report["fd"] = args.fd
         report["nominal_connection_limit"] = args.workers * args.limit
         print(json.dumps(report, sort_keys=True, indent=2))
         return
     del args.check_config
+    if args.fd is None:
+        return _serve(args, module, name, p)
+    try:
+        listener = _listener(args.fd)
+    except (OSError, ValueError, OverflowError) as exc:
+        p.error(f"invalid --fd {args.fd}: {exc}")
+    with listener:
+        args.listener = listener
+        return _serve(args, module, name, p)
+
+
+def _serve(args, module, name, p):
     from .runtime import _drive
     logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(process)d %(levelname)s %(message)s")
     sys.path.insert(0, os.getcwd())
