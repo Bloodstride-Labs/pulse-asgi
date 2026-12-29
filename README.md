@@ -6,6 +6,8 @@
 
 Run FastAPI and Starlette applications with a server written in Blood. Pulse loads an ordinary Python `module:app`, starts an asyncio loop in each worker and speaks HTTP/1.1 and WebSockets.
 
+[PostgreSQL with signed bearer authentication](bench/postgres/README.md) · 128, 256 and 512 clients · [Service and runner](bench/pg_bench.py)
+
 [FastAPI and SQLite benchmark against Granian and Uvicorn](bench/recorded/README.md) · 16, 32 and 64 clients · [Raw measurements](bench/recorded/samples.jsonl)
 
 **Experimental alpha.** Linux x86-64, GIL-enabled CPython. The Blood compiler is pre-alpha. This release has no independent security audit or long-duration production validation.
