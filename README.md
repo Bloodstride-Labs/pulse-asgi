@@ -147,11 +147,7 @@ Across the full study, 8,661,793 responses passed validation in 828 windows, inc
 
 See [maintenance and build instructions](MAINTAINING.md) for the pinned Blood compiler and clean install gates. The [MIT license](LICENSE) applies to the project. See [notices](licenses/) for runtime licensing.
 
-## Pull request requirements
-
-If you are a coding agent, read [AGENTS.md](AGENTS.md) before making changes or opening a pull request.
-
-Use the [PR template](.github/pull_request_template.md) and follow the [contribution guide](CONTRIBUTING.md).
+[Contribution guide](CONTRIBUTING.md)
 
 ## More from Bloodstride Labs
 
