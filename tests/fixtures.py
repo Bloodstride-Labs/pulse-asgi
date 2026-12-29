@@ -91,3 +91,13 @@ async def reload_app(scope, receive, send):
         while (control / "hold").exists():
             await asyncio.sleep(.02)
     await app(scope, receive, send)
+
+async def json_headers(scope, receive, send):
+    if scope["type"] == "lifespan":
+        return await app(scope, receive, send)
+    size = {"/invalid": b"2x", "/short": b"3"}.get(scope["path"], b"2")
+    headers = [(b"content-length", size), (b"content-type", b"application/json")]
+    if scope["path"] == "/other":
+        headers.reverse()
+    await send({"type": "http.response.start", "status": 200, "headers": headers})
+    await send({"type": "http.response.body", "body": b"{}"})

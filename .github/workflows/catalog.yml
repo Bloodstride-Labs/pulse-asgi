@@ -1,0 +1,39 @@
+name: Recorded catalog comparison
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['bench/catalog*', '.github/workflows/catalog.yml']
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build two isolated Pulse packages on the same runner
+        run: |
+          sh scripts/toolchain.sh
+          export PATH="$PWD/.work/blood:$PATH"
+          python -m pip install build -r bench/requirements.txt
+          mkdir -p .work/base .work/trial/bench
+          git archive 23a74a227fb90588b9cab6e6ffc775ce0ee8280f | tar -xC .work/base
+          cp bench/{__init__.py,run.py,mixed64.py,catalog.py,catalog.csv,catalog_bench.py} .work/trial/bench
+          python -m build --wheel .work/base
+          python -m build --wheel
+          python -m pip install --no-deps --target .work/trial/before .work/base/dist/*.whl
+          python -m pip install --no-deps --target .work/trial/pulse dist/*.whl
+      - name: Check response bodies and run four balanced rounds
+        working-directory: .work/trial
+        run: python -m bench.catalog_bench
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog
+          path: .work/trial/result/
+          if-no-files-found: error

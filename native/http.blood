@@ -175,6 +175,17 @@ priv fn parsed(s: u64) needs { Py } {
     set(s, c"head_bytes", Py.num(-1))
 }
 
+// Detect a query separator and whether the path needs unquoting.
+// A plain ASCII path needs only one borrowed scan, including on keep-alive.
+priv fn path_flags(data: [u8]) -> i64 {
+    let flags = 0i64
+    for b in data {
+        if b == 63 { return flags + 2 }
+        if b == 37 || b > 127 { flags = 1 }
+    }
+    flags
+}
+
 priv fn launch(s: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
@@ -185,7 +196,8 @@ priv fn launch(s: u64) needs { Py } {
     let target = get(x, c"target")
     let raw = target
     let query = Py.bytes(c"")
-    if Py.contains(target, Py.bytes(c"?")) == 1 {
+    let path_mode = Py.visit(target, path_flags)
+    if path_mode >= 2 {
         let parts = send_to(target, c"partition", Py.bytes(c"?"))
         raw = Py.arg(parts, 0)
         query = Py.arg(parts, 2)
@@ -196,7 +208,7 @@ priv fn launch(s: u64) needs { Py } {
     set(spec, c"asgi", Py.copy_dict(get(spec, c"asgi")))
     set(spec, c"state", Py.copy_dict(get(w, c"state")))
     let upgrade = flag(x, c"upgrade")
-    let path = if Py.contains(raw, Py.bytes(c"%")) == 1 || Py.truth(run(raw, c"isascii")) == 0 {
+    let path = if path_mode == 1 || path_mode == 3 {
         one(symbol(c"urllib.parse", c"unquote"), raw)
     } else { run(raw, c"decode") }
     set(spec, c"path", path)
@@ -209,7 +221,10 @@ priv fn launch(s: u64) needs { Py } {
         upgrade_ws(s, spec, get(x, c"headers"), target)
     } else {
         let method = get(x, c"method")
-        set(spec, c"method", run(method, c"decode"))
+        let verb = if eq(method, Py.bytes(c"GET")) { Py.text(c"GET") }
+            else if eq(method, Py.bytes(c"POST")) { Py.text(c"POST") }
+            else { run(method, c"decode") }
+        set(spec, c"method", verb)
         if eq(method, Py.bytes(c"HEAD")) { set(x, c"head", Py.yes(1)) }
         start_app(s, spec)
     }

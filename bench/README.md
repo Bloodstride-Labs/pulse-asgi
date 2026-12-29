@@ -39,3 +39,11 @@ Use `python bench/report.py .work/replay` from alpha 2 to check the gzip files a
 ## Interpretation
 
 Pulse lost to the fastest qualifying alternative in every workload. Its largest deficit was Starlette mixed traffic. Some points exceed the target by a wide margin. A shared laptop, WSL2 scheduling, other host activity, compilation and test work on the same machine, short windows, a Python load generator and one run per point all add variance. These runs are directional. Repeat on an idle dedicated host with longer windows, multiple randomized repetitions and an independent open-loop client before capacity planning. No HTTP/2, TLS, WebSocket or multi-worker throughput is inferred.
+
+## Catalog service
+
+The catalog workflow uses [512 recorded USGS earthquake observations](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_week.csv) from the December 28 weekly snapshot. catalog.csv contains ordinal IDs, sorted network codes mapped to integers, magnitude in hundredths and the reported station count. The public feed changes. The checked-in projection keeps inputs identical across runs.
+
+The same FastAPI app runs with one HTTP/1.1 worker per server and an in-memory SQLite database. Request lanes cycle through two indexed event reads, a POST summarizing 32 IDs by network, and a 32-row streamed CSV export. The client verifies status and bytes against a separate Python reference and aborts on errors. Each server uses the same logical CPU. The client runs on a different CPU, avoiding siblings when available.
+
+Run the Catalog comparison workflow to rebuild both Pulse wheels alongside Granian and Uvicorn. The harness alternates launch order over four rounds. At each concurrency it warms up for 0.6 seconds and samples for 3 seconds. Report the median valid requests per second and median of the per-run p99 latencies separately. Results are for loopback with a memory-resident database. They exclude external network and disk latency.

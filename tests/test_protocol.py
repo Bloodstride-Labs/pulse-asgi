@@ -154,3 +154,18 @@ def test_worker_replacement():
         wait_for(lambda:len(parent.children()) == 2 and old not in parent.children())
         assert httpx.get(f"http://127.0.0.1:{port}/").status_code == 200
         time.sleep(.5)
+
+def test_json_framing_and_query_boundaries(port):
+    with server("tests.fixtures:json_headers") as (other, _):
+        with httpx.Client(base_url=f"http://127.0.0.1:{other}", trust_env=False) as client:
+            for path in ("/", "/other", "/"):
+                r = client.get(path)
+                assert r.content == b"{}"
+                assert r.headers["content-type"] == "application/json"
+                assert r.headers["content-length"] == "2"
+            assert client.head("/").content == b""
+            for path in ("/invalid", "/short"):
+                assert client.get(path).status_code == 500
+    for path, decoded in (("/plain", "/plain"), ("/%C3%A9", "/é"), ("/a%3Fb", "/a?b")):
+        r = httpx.get(f"http://127.0.0.1:{port}{path}?x=%20?b", trust_env=False)
+        assert r.json()[:3] == [decoded, path, "x=%20?b"]

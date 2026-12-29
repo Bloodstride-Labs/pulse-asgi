@@ -50,6 +50,35 @@ priv fn response_start(s: u64, x: u64, msg: u64) needs { Py } {
         return
     }
     let headers = get(msg, c"headers")
+    // Starlette emits this exact pair for JSON responses. Only immutable
+    // byte strings qualify. Validate the decimal before framing, and leave
+    // the normal remaining-length check in http_send intact.
+    if code == 200 && flag(x, c"keep") && !flag(x, c"legacy") && !flag(x, c"head") &&
+       headers != Py.nil() && Py.size(headers) == 2 && !flag(get(s, c"worker"), c"stopping") {
+        let a = Py.arg(headers, 0)
+        let b = Py.arg(headers, 1)
+        let key = Py.arg(a, 0)
+        let value = Py.arg(a, 1)
+        let other = Py.arg(b, 0)
+        let mime = Py.arg(b, 1)
+        if Py.immutable_bytes(key) == 1 && Py.immutable_bytes(value) == 1 &&
+           Py.immutable_bytes(other) == 1 && Py.immutable_bytes(mime) == 1 &&
+           eq(key, Py.bytes(c"content-length")) && eq(other, Py.bytes(c"content-type")) &&
+           eq(mime, Py.bytes(c"application/json")) {
+            let size = Py.visit(value, decimal)
+            if size < 0 {
+                let _ = invalid(c"invalid content-length")
+                return
+            }
+            let line = Py.concat3(Py.bytes(c"HTTP/1.1 200 OK\r\ncontent-length: "), value,
+                                  Py.bytes(c"\r\ncontent-type: application/json\r\n\r\n"))
+            set(x, c"remaining", Py.num(size))
+            set(x, c"status", status)
+            set(x, c"prefix", line)
+            set(x, c"started", Py.yes(1))
+            return
+        }
+    }
     let parts = Py.list()
     let first = if code == 200 { Py.bytes(c"HTTP/1.1 200 OK\r\n") } else { Py.format(Py.bytes(c"HTTP/1.1 %d \r\n"), status) }
     append(parts, first)
