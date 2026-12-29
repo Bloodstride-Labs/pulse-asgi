@@ -34,6 +34,15 @@ class ConfigReport(unittest.TestCase):
                      ("--host", "127.0.0.1", "--fd", "3")]:
             self.assertEqual(self.inspect(*args).returncode, 2)
 
+    def test_reload_needs_a_pool_and_readiness(self):
+        for opts in [(), ("--workers", "2"), ("--ready-dir", "private")]:
+            result = self.inspect("--reload-on-hup", *opts)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--reload-on-hup", result.stderr)
+        result = self.inspect("--reload-on-hup", "--ready-dir", "private", "--workers", "2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIs(json.loads(result.stdout)["reload_on_hup"], True)
+
     def test_multi_worker(self):
         r = self.inspect("--workers", "2", "--limit", "128", "--read-timeout", ".25",
                          "--max-message", "5000", "--no-lifespan")

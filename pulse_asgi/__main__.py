@@ -67,6 +67,8 @@ def main():
     p.add_argument("--check-config", action="store_true",
                    help="Validate arguments and print JSON without loading the application")
     p.add_argument("--ready-dir", help="Existing private directory for per-worker readiness locks")
+    p.add_argument("--reload-on-hup", action="store_true",
+                   help="Reload workers one by one on SIGHUP (requires --workers >= 2 and --ready-dir)")
     p.add_argument("--precise-timers", action="store_true",
                    help="Use a worker-local Linux timerfd for short relative timers")
     p.add_argument("--coalesce-streams", action="store_true",
@@ -87,12 +89,16 @@ def main():
             args.port = 8000
     if args.port is not None and args.port > 65535:
         p.error("expected --port in 1..65535")
+    if args.reload_on_hup and (args.workers < 2 or not args.ready_dir):
+        p.error("--reload-on-hup requires at least two workers and --ready-dir")
     if args.check_config:
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
                   "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams", "starts_per_turn")
         report = {key: getattr(args, key) for key in fields}
+        if args.reload_on_hup:
+            report["reload_on_hup"] = True
         if args.fd is not None:
             report["fd"] = args.fd
         report["nominal_connection_limit"] = args.workers * args.limit

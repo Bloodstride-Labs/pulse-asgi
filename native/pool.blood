@@ -13,6 +13,88 @@ priv fn spawn_worker(w: u64) -> u64 needs { Py } {
     set(kw, c"pass_fds", fds)
     Py.named(popen, kw)
 }
+
+// While a reload is in progress, the ordinary slots 0..n remain supervised.
+// The optional final slot holds either a candidate or a draining process.
+// The shutdown path owns every slot, even if TERM interrupts a handoff.
+priv fn drain_deadline(w: u64) -> u64 needs { Py } {
+    Py.add(call(symbol(c"time", c"monotonic")), Py.add(get(w, c"grace"), Py.add(get(w, c"lifespan_timeout"), Py.num(2))))
+}
+
+priv fn end_roll(w: u64) needs { Py } {
+    let _ = run(get(w, c"reload"), c"clear")
+    set(w, c"slot", Py.num(0))
+    set(w, c"retiring", Py.yes(0))
+}
+
+priv fn roll_worker(w: u64, children: u64, n: i64) needs { Py } {
+    let i = Py.integer(get(w, c"slot"))
+    let now = call(symbol(c"time", c"monotonic"))
+    if Py.size(children) == n {
+        let candidate = spawn_worker(w)
+        let failure = Py.error()
+        if failure != Py.nil() {
+            log_msg(c"warning", c"reload could not start a worker: %s", failure)
+            end_roll(w)
+            return
+        }
+        Py.append(children, candidate)
+        set(w, c"roll_until", Py.add(now, Py.add(get(w, c"lifespan_timeout"), Py.num(2))))
+        set(w, c"observed", Py.yes(0))
+        set(w, c"aborting", Py.yes(0))
+        return
+    }
+    let extra = Py.arg(children, n)
+    let status = run(extra, c"poll")
+    let expired = Py.less(now, get(w, c"roll_until")) == 0
+    if status != Py.nil() {
+        let _ = run(children, c"pop")
+        if !flag(w, c"retiring") || flag(w, c"aborting") || !eq(status, Py.num(0)) {
+            log_msg(c"warning", c"reload stopped at slot %s", Py.num(i))
+            end_roll(w)
+            return
+        }
+        if i + 1 == n {
+            log_msg(c"info", c"reloaded %s workers", Py.num(n))
+            end_roll(w)
+            return
+        }
+        set(w, c"slot", Py.num(i + 1))
+        set(w, c"retiring", Py.yes(0))
+        return
+    }
+    if flag(w, c"retiring") {
+        if expired { let _ = run(extra, c"kill") }
+        return
+    }
+    if expired {
+        log_msg(c"warning", c"reload readiness timed out at slot %s", Py.num(i))
+        set(w, c"aborting", Py.yes(1))
+    } else {
+        // Require all ordinary workers and the candidate to hold readiness
+        // locks in two consecutive supervisor polls before retiring anyone.
+        let ready = symbol(c"pulse_asgi.readiness", c"ready")
+        for j in 0..(n + 1) {
+            let pid = Py.attr(Py.arg(children, j), c"pid")
+            if Py.truth(two(ready, get(w, c"ready_dir"), pid)) != 1 {
+                set(w, c"observed", Py.yes(0))
+                return
+            }
+        }
+        if !flag(w, c"observed") {
+            set(w, c"observed", Py.yes(1))
+            return
+        }
+        let old = Py.arg(children, i)
+        let replace = Py.attr(children, c"__setitem__")
+        let _ = two(replace, Py.num(i), extra)
+        let _ = two(replace, Py.num(n), old)
+    }
+    set(w, c"retiring", Py.yes(1))
+    set(w, c"roll_until", drain_deadline(w))
+    let _ = run(Py.arg(children, n), c"terminate")
+}
+
 priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
     if err != Py.nil() {
         Py.raise_error(err)
@@ -24,6 +106,12 @@ priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
         set(w, c"stop", stop)
         set(w, c"children", Py.list())
         set(w, c"restarts", Py.num(0))
+        if flag(w, c"reload_on_hup") {
+            let reload = call(aio(c"Event"))
+            set(w, c"reload", reload)
+            set(w, c"slot", Py.num(0))
+            let _ = two(Py.attr(reactor, c"add_signal_handler"), Py.num(1), Py.attr(reload, c"set"))
+        }
         for sig in [2i64, 15] {
             let _ = two(Py.attr(reactor, c"add_signal_handler"), Py.num(sig), Py.attr(stop, c"set"))
         }
@@ -32,10 +120,11 @@ priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
     let n = Py.integer(get(w, c"workers"))
     let stopping = Py.truth(run(get(w, c"stop"), c"is_set")) == 1
     if stopping && pc != 2 {
-        let deadline = Py.add(call(symbol(c"time", c"monotonic")), Py.add(get(w, c"grace"), Py.add(get(w, c"lifespan_timeout"), Py.num(2))))
+        let deadline = drain_deadline(w)
         set(w, c"deadline", deadline)
     }
-    for i in 0..n {
+    let slots = if stopping { Py.size(children) } else { n }
+    for i in 0..slots {
         let child = if i < Py.size(children) { Py.arg(children, i) } else { Py.nil() }
         if child != Py.nil() && run(child, c"poll") == Py.nil() {
             if stopping {
@@ -75,6 +164,9 @@ priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
         }
         if flag(w, c"failed") { return invalid(c"worker restart budget exhausted") }
         return done(Py.nil())
+    }
+    if flag(w, c"reload_on_hup") && Py.truth(run(get(w, c"stop"), c"is_set")) == 0 {
+        if Py.truth(run(get(w, c"reload"), c"is_set")) == 1 { roll_worker(w, children, n) }
     }
     Py.step(1, one(aio(c"sleep"), get(w, c"interval")))
 }

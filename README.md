@@ -83,6 +83,30 @@ Use a listening IPv4 or IPv6 TCP descriptor numbered 3 or higher. Omit --host an
 
 With --fd, --check-config validates the arguments and reports null host and port without opening the descriptor. Actual socket validation happens at startup. Existing connections stay with the worker that accepted them. The listener alone cannot preserve in-flight requests through a forced stop.
 
+## Reload workers without stopping the pool
+
+On Linux, use a source build and a private readiness directory. Start the supervisor from the directory containing your application.
+
+~~~sh
+ready_dir=$(mktemp -d)
+python -m pulse_asgi main:app --workers 2 --ready-dir "$ready_dir" --reload-on-hup &
+supervisor=$!
+~~~
+
+After startup, send SIGHUP to the supervisor PID only. Do not send it to the process group.
+
+~~~sh
+kill -HUP "$supervisor"
+~~~
+
+Pulse starts one additional worker and waits for every worker, including the candidate, to hold a readiness lock on two successive polls. It sends TERM to the outgoing worker and waits for it to exit before moving on. The usual HTTP grace period and WebSocket shutdown rules apply. A hung retiring worker is killed after the grace period plus the lifespan timeout and two seconds. SIGTERM to the supervisor stops the whole pool, including any extra process.
+
+Allow memory and downstream connection capacity for one extra worker. Each new process imports the application afresh and can serve traffic once it listens. The readiness check gates retirement of the old process. It does not isolate traffic from a candidate or check application correctness.
+
+A candidate that exits before handoff or misses the startup deadline (lifespan timeout plus two seconds) stops the roll. Existing workers stay in their slots. Earlier successful replacements are kept, so a partially completed roll may run mixed versions. Inspect the supervisor logs before retrying. Repeated HUP signals during a reload coalesce. Planned exits do not consume the crash restart budget.
+
+Use at least two workers and a separate, owner-only readiness directory for this pool. This mode works with either --fd or the normal host and port. Without --reload-on-hup, Pulse leaves SIGHUP handling unchanged.
+
 ## Inspect a deployment before startup
 
 From a checkout of this branch, run the following command before launching a service.
