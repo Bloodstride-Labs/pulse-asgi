@@ -1,5 +1,7 @@
 # Contributing to Pulse ASGI
 
+**Coding agents must read [AGENTS.md](AGENTS.md) before making changes or opening a pull request.**
+
 For a first contribution, [pick an open task](https://github.com/Bloodstride-Labs/pulse-asgi/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee) and check the comments for work in progress. Leave a short note about your approach. You can ask for setup help in the [welcome discussion](https://github.com/Bloodstride-Labs/pulse-asgi/discussions/15).
 
 ## Choose a way to run your change
@@ -16,4 +18,4 @@ Remove secrets, private logs and identifying request data from examples. Follow 
 
 ## Pull request requirements
 
-Use the [PR template](.github/pull_request_template.md) and include verification results. All authors except harshitgupta31415 must declare AI use. If assisted, list the model names on a separate `Model:` line, describe their role and explain how you checked the result. Read the [submission rules](AGENTS.md#pull-requests).
+Use the [PR template](.github/pull_request_template.md) and include verification results. All authors except harshitgupta31415 must declare AI use. If assisted, list the model names on a separate `Model:` line, describe their role and explain how you checked the result.
