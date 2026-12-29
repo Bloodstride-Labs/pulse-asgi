@@ -1,0 +1,79 @@
+{
+  "order": [
+    [
+      "before",
+      "slots-8",
+      "slots-16",
+      "slots-24",
+      "granian",
+      "slots-32",
+      "slots-48",
+      "slots-64",
+      "slots-96",
+      "uvicorn"
+    ],
+    [
+      "uvicorn",
+      "slots-96",
+      "slots-64",
+      "slots-48",
+      "slots-32",
+      "granian",
+      "slots-24",
+      "slots-16",
+      "slots-8",
+      "before"
+    ]
+  ],
+  "cpu": 0,
+  "clients": [
+    2,
+    3
+  ],
+  "siblings": [
+    0,
+    1
+  ],
+  "postgres": "16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+  "pool": 16,
+  "versions": {
+    "fastapi": "0.168.5",
+    "uvicorn": "0.58.0",
+    "granian": "2.8.10",
+    "uvloop": "0.24.0",
+    "aiohttp": "3.14.5",
+    "asyncpg": "0.31.0",
+    "PyJWT": "2.15.1"
+  },
+  "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "commands": {
+    "pulse": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024",
+    "granian": "granian --interface asgi --http 1 --http1-keep-alive --workers 1 --log-level warning --port 18571 bench.pg_service:app",
+    "uvicorn": "uvicorn bench.pg_service:app --port 18571 --workers 1 --log-level warning --no-access-log --timeout-keep-alive 5",
+    "before": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 16",
+    "slots-16": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 16",
+    "slots-32": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 32",
+    "slots-96": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 96",
+    "slots-48": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 48",
+    "slots-64": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 64",
+    "slots-8": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 8",
+    "slots-24": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 24"
+  },
+  "model": "model name\t: INTEL(R) XEON(R) PLATINUM 8573C",
+  "data": "6fa9b39633053b032f4586f466d2d283a163af928111f9bc061dbe109c0f2f68",
+  "binary": {
+    "pulse": "fa7ca88cc903f6380de05070f6bf18a4ea5dd10138a66d2714398329bbc2b8ab",
+    "before": "1da6690f4a960fb7ac84e72bc0483d0b2c9044f5bb6640f846ef60a2f2291b86"
+  },
+  "warmup_seconds": 1,
+  "measured_seconds": 2,
+  "concurrency": [
+    128,
+    256,
+    512
+  ],
+  "http_slots": 16,
+  "workflow_sha": "3ad69cebc3e476ee923d5f1e1de5cb133f120fbc",
+  "run_id": "52533380594"
+}
