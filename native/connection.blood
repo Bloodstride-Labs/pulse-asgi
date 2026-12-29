@@ -35,7 +35,15 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
     if Py.less(now, due) == 1 {
         schedule(s, slot, due, op)
     } else {
-        if op == 14 { close(s) } else { reject(s, 504) }
+        if op == 14 { close(s) } else {
+            // Ordinary disconnects have a grace interval. An expired slot
+            // holder or waiter has already used its entire request budget.
+            let x = get(s, c"exchange")
+            if flag(get(s, c"worker"), c"admission") && !flag(x, c"ws") {
+                let _ = run(get(x, c"task"), c"cancel")
+            }
+            reject(s, 504)
+        }
     }
 }
 

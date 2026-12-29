@@ -326,6 +326,6 @@ In Python pass step to windows. The step defaults to the window size for disjoin
 python -m pulse_asgi main:app --workers 1 --limit 1024 --http-slots 16
 ~~~
 
-Use the current checkout. If requests compete for a small database pool, start with one slot per connection and measure your application. A slot covers the entire HTTP handler including streaming and cleanup. Waiting requests keep their original deadlines and count against the existing hard limit. Each worker has its own queue. WebSockets and lifespan do not acquire these slots.
+Use the current checkout. If requests compete for a small database pool, start with one slot per connection and measure your application. A slot covers the entire HTTP handler including streaming and cleanup. Waiting requests keep their original deadlines and count against the existing hard limit. Expiry requests cancellation immediately. A slot is returned after cleanup, including when an application delays cancellation. Each worker has its own queue. WebSockets and lifespan do not acquire these slots.
 
 Without this option the existing scheduling behavior remains in effect. The slot count must be positive and at most the hard limit. Long streams or unrelated endpoints can occupy slots that short requests need. Use separate route pools when those workloads require different budgets.
