@@ -69,6 +69,8 @@ async def trial(name, cpu, index, output):
     cmd = [sys.executable, "-m", *COMMANDS[key].format(app="bench.pg_service:app").split()]
     if key == "pulse":
         cmd.extend(["--limit", "1024"])
+    if name == "pulse":
+        cmd.extend(["--http-slots", str(POOL)])
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     if key == "pulse":
@@ -132,11 +134,10 @@ async def run():
                 data=hashlib.sha256(DATA.read_bytes()).hexdigest(),
                 binary={k: hashlib.sha256(next(Path(k,"pulse_asgi").glob("_native*.so")).read_bytes()).hexdigest()
                         for k in ("pulse","before")})
-    # A harness-only run uses the candidate as the baseline. When native
-    # sources change we compare both wheels in a four-way balanced trial.
-    if meta["binary"]["pulse"] == meta["binary"]["before"]:
-        order = [[SERVERS[1+(i+j)%3] for j in range(3)] for i in range(3)]
-        meta["order"] = order
+    meta.update(warmup_seconds=1, measured_seconds=4, concurrency=LEVELS, http_slots=POOL,
+                workflow_sha=os.environ.get("GITHUB_SHA"), run_id=os.environ.get("GITHUB_RUN_ID"))
+    meta["commands"]["before"] = meta["commands"]["pulse"]
+    meta["commands"]["pulse"] += f" --http-slots {POOL}"
     Path("result").mkdir()
     Path("result/environment.json").write_text(json.dumps(meta, indent=2)+"\n")
     with open("result/samples.jsonl","x") as output:

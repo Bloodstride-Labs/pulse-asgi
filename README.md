@@ -319,3 +319,13 @@ python -m pulse_asgi.access_report --window-lines 1000 --step-lines 100 --max-fa
 Run from the current checkout. After the first 1,000 lines, advance by 100 lines per report. A burst split between two fixed blocks can now fail the overlapping window. The command exits with status 1 if any window fails or there are no reports. A partial final window is emitted only when new lines arrived since the last full report. Do not add overlapping counts together.
 
 In Python pass step to windows. The step defaults to the window size for disjoint reports. Overlap retains up to one million parsed observations. Raw paths, headers and bodies are excluded. Each line is parsed once. A reversible histogram tracks latency percentiles with millisecond upper bounds and a separate overflow count above ten seconds. Windows use input order, independent of elapsed wall time.
+
+## Limit active HTTP calls per worker
+
+~~~sh
+python -m pulse_asgi main:app --workers 1 --limit 1024 --http-slots 16
+~~~
+
+Use the current checkout. If requests compete for a small database pool, start with one slot per connection and measure your application. A slot covers the entire HTTP handler including streaming and cleanup. Waiting requests keep their original deadlines and count against the existing hard limit. Expiry requests cancellation immediately. A slot is returned after cleanup, including when an application delays cancellation. Each worker has its own queue. WebSockets and lifespan do not acquire these slots.
+
+Without this option the existing scheduling behavior remains in effect. The slot count must be positive and at most the hard limit. Long streams or unrelated endpoints can occupy slots that short requests need. Use separate route pools when those workloads require different budgets.

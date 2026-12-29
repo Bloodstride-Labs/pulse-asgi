@@ -169,3 +169,34 @@ def test_json_framing_and_query_boundaries(port):
     for path, decoded in (("/plain", "/plain"), ("/%C3%A9", "/é"), ("/a%3Fb", "/a?b")):
         r = httpx.get(f"http://127.0.0.1:{port}{path}?x=%20?b", trust_env=False)
         assert r.json()[:3] == [decoded, path, "x=%20?b"]
+
+def test_http_slots_queue_disconnect_and_failure(tmp_path):
+    trace = tmp_path / "trace"
+    env = {"PULSE_CONTROL": str(tmp_path), "PULSE_TRACE": str(trace)}
+    with server("tests.fixtures:gated", "--http-slots", "1", env=env) as (p, _):
+        def request(sock, path):
+            sock.sendall(f"GET /{path} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n".encode())
+
+        with dial(p) as first, dial(p) as waiting:
+            request(first, "hold")
+            wait_for(lambda: "hold" in trace.read_text().splitlines())
+            with dial(p) as dropped:
+                request(dropped, "abandoned")
+                time.sleep(.05)
+            request(waiting, "second")
+            time.sleep(.15)
+            assert "second" not in trace.read_text().splitlines()
+            (tmp_path / "release").touch()
+            assert first.recv(512).startswith(b"HTTP/1.1 200")
+            assert waiting.recv(512).startswith(b"HTTP/1.1 200")
+        assert "abandoned" not in trace.read_text().splitlines()
+        base = f"http://127.0.0.1:{p}"
+        assert httpx.get(base+"/raise", trust_env=False).status_code == 500
+        assert httpx.get(base+"/after", trust_env=False).status_code == 200
+
+
+def test_http_slots_release_after_request_timeout():
+    with server(APP, "--http-slots", "1", "--request-timeout", ".15") as (p, _):
+        base = f"http://127.0.0.1:{p}"
+        assert httpx.get(base+"/stall", trust_env=False).status_code == 504
+        assert httpx.get(base+"/", trust_env=False).status_code == 200

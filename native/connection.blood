@@ -35,7 +35,15 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
     if Py.less(now, due) == 1 {
         schedule(s, slot, due, op)
     } else {
-        if op == 14 { close(s) } else { reject(s, 504) }
+        if op == 14 { close(s) } else {
+            // Ordinary disconnects have a grace interval. An expired slot
+            // holder or waiter has already used its entire request budget.
+            let x = get(s, c"exchange")
+            if flag(get(s, c"worker"), c"admission") && !flag(x, c"ws") {
+                let _ = run(get(x, c"task"), c"cancel")
+            }
+            reject(s, 504)
+        }
     }
 }
 
@@ -162,6 +170,30 @@ priv fn resume(s: u64) needs { Py } {
     }
 }
 
+priv fn app_call(w: u64, x: u64, spec: u64) -> u64 needs { Py } {
+    let factory = get(w, c"partial")
+    let drive = get(w, c"drive")
+    let recv = Py.call(factory, drive, Py.num(10), x, 0)
+    let send = Py.call(factory, drive, Py.num(11), x, 0)
+    Py.call(get(w, c"invoke"), get(w, c"app"), spec, recv, send)
+}
+
+// Acquire inside the tracked request task. Queued time counts against
+// the original request deadline. A cancelled waiter never owns a permit.
+priv fn admitted(x: u64, pc: i64) -> u64 needs { Py } {
+    let s = get(x, c"connection")
+    let w = get(s, c"worker")
+    if pc == 0 { return Py.step(1, run(get(w, c"admission"), c"acquire")) }
+    if pc == 1 {
+        set(x, c"admitted", Py.yes(1))
+        let spec = get(x, c"waiting_scope")
+        set(x, c"waiting_scope", Py.nil())
+        if flag(s, c"closed") { return done(Py.nil()) }
+        return Py.step(2, app_call(w, x, spec))
+    }
+    done(Py.nil())
+}
+
 priv fn start_app(s: u64, spec: u64) needs { Py } {
     let w = get(s, c"worker")
     let x = get(s, c"exchange")
@@ -179,11 +211,10 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     }
     extend(s, c"deadline", c"request_due", 9, get(w, c"request_timeout"))
     let reactor = get(w, c"loop")
-    let factory = get(w, c"partial")
-    let drive = get(w, c"drive")
-    let recv = Py.call(factory, drive, Py.num(10), x, 0)
-    let send = Py.call(factory, drive, Py.num(11), x, 0)
-    let co = Py.call(get(w, c"invoke"), get(w, c"app"), spec, recv, send)
+    let co = if flag(w, c"admission") && !flag(x, c"ws") {
+        set(x, c"waiting_scope", spec)
+        two(get(w, c"drive"), Py.num(16), x)
+    } else { app_call(w, x, spec) }
     // Start in an isolated Task, after the parser has returned. The app
     // runs to its first await without an extra event-loop turn. Preserve
     // custom task factories and avoid recursion on pipelined requests.
@@ -203,6 +234,12 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
 priv fn completed(x: u64, task: u64) needs { Py } {
     let s = get(x, c"connection")
     let w = get(s, c"worker")
+    // The completion callback covers success, application failure, timeout
+    // and cancellation. Do not release on the final body before app cleanup.
+    if flag(x, c"admitted") {
+        set(x, c"admitted", Py.yes(0))
+        let _ = run(get(w, c"admission"), c"release")
+    }
     // A stream may exit through cancellation or an exception without a final body.
     if flag(x, c"streaming") { end_stream(w, x) }
     let _ = send_to(get(w, c"tasks"), c"discard", task)
