@@ -200,3 +200,25 @@ def test_http_slots_release_after_request_timeout():
         base = f"http://127.0.0.1:{p}"
         assert httpx.get(base+"/stall", trust_env=False).status_code == 504
         assert httpx.get(base+"/", trust_env=False).status_code == 200
+
+def test_waiters_keep_order_after_disconnect(tmp_path):
+    trace = tmp_path / "trace"
+    env = {"PULSE_CONTROL": str(tmp_path), "PULSE_TRACE": str(trace)}
+    with server("tests.fixtures:gated", "--http-slots", "1", env=env) as (p, _):
+        def send(sock, name):
+            sock.sendall(f"GET /{name} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n".encode())
+        with dial(p) as active, dial(p) as a, dial(p) as b:
+            send(active, "hold")
+            wait_for(lambda: "hold" in trace.read_text().splitlines())
+            send(a, "oldest")
+            time.sleep(.08)
+            with dial(p) as dropped:
+                send(dropped, "dropped")
+                time.sleep(.08)
+            send(b, "newest")
+            time.sleep(.08)
+            (tmp_path / "release").touch()
+            for sock in (active, a, b):
+                assert sock.recv(512).startswith(b"HTTP/1.1 200")
+            assert trace.read_text().splitlines()[-3:] == ["hold", "oldest", "newest"]
+        assert httpx.get(f"http://127.0.0.1:{p}/next", trust_env=False).status_code == 200

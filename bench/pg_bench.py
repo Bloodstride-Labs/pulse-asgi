@@ -64,17 +64,20 @@ async def measure(session, clients, seconds, process):
                 cpu_pct=100*(cpu2-cpu)/duration, rss_endpoints=max(rss, rss2))
 
 
-async def trial(name, cpu, index, output):
-    key = "pulse" if name == "before" else name
+async def trial(name, cpu, index, output, slots, measured):
+    build = "pulse" if name.startswith("slots-") else name
+    key = "pulse" if build == "before" else build
     cmd = [sys.executable, "-m", *COMMANDS[key].format(app="bench.pg_service:app").split()]
     if key == "pulse":
         cmd.extend(["--limit", "1024"])
-    if name == "pulse":
-        cmd.extend(["--http-slots", str(POOL)])
+        width = POOL if build == "before" else slots
+        if name.startswith("slots-"):
+            width = int(name.split("-")[1])
+        cmd.extend(["--http-slots", str(width)])
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     if key == "pulse":
-        env["PYTHONPATH"] = str(Path(name).resolve(strict=True))
+        env["PYTHONPATH"] = str(Path(build).resolve(strict=True))
     p = subprocess.Popen(cmd, env=env, start_new_session=True,
                          preexec_fn=lambda: os.sched_setaffinity(0, {cpu}))
     try:
@@ -102,7 +105,7 @@ async def trial(name, cpu, index, output):
             for i in range(3):
                 clients = LEVELS[(index+i) % 3]
                 await measure(client, clients, 1, proc)
-                row = await measure(client, clients, 4, proc)
+                row = await measure(client, clients, measured, proc)
                 row.update(server=name, round=index)
                 print(name, clients, round(row["rps"]), row["errors"], flush=True)
                 print(json.dumps(row), file=output, flush=True)
@@ -127,6 +130,15 @@ async def run():
     cpu, clients, siblings = topology()
     os.sched_setaffinity(0, clients)
     order = [[SERVERS[(i+j) % 4] for j in (0, 1, 3, 2)] for i in range(4)]
+    slots = int(os.environ.get("PULSE_SLOTS") or POOL)
+    if not 1 <= slots <= 1024:
+        raise ValueError("invalid candidate HTTP slot count")
+    measured = 4
+    if os.environ.get("PULSE_STUDY") == "sweep":
+        builds = ["before", "slots-8", "slots-16", "slots-24", "granian",
+                  "slots-32", "slots-48", "slots-64", "slots-96", "uvicorn"]
+        order = [builds, builds[::-1]]
+        measured = 2
     meta = dict(order=order, cpu=cpu, clients=clients, siblings=siblings, postgres=version, pool=POOL,
                 versions={k: md.version(k) for k in ("fastapi", "uvicorn", "granian", "uvloop", "aiohttp", "asyncpg", "PyJWT")},
                 python=sys.version, system=platform.platform(), commands={k: COMMANDS[k].format(app="bench.pg_service:app") + (" --limit 1024" if k=="pulse" else "") for k in SERVERS[1:]},
@@ -134,16 +146,21 @@ async def run():
                 data=hashlib.sha256(DATA.read_bytes()).hexdigest(),
                 binary={k: hashlib.sha256(next(Path(k,"pulse_asgi").glob("_native*.so")).read_bytes()).hexdigest()
                         for k in ("pulse","before")})
-    meta.update(warmup_seconds=1, measured_seconds=4, concurrency=LEVELS, http_slots=POOL,
+    meta.update(warmup_seconds=1, measured_seconds=measured, concurrency=LEVELS, http_slots=slots,
                 workflow_sha=os.environ.get("GITHUB_SHA"), run_id=os.environ.get("GITHUB_RUN_ID"))
-    meta["commands"]["before"] = meta["commands"]["pulse"]
-    meta["commands"]["pulse"] += f" --http-slots {POOL}"
+    for name in set(order[0]):
+        if name in ("granian", "uvicorn"):
+            continue
+        width = POOL if name == "before" else slots
+        if name.startswith("slots-"):
+            width = int(name.split("-")[1])
+        meta["commands"][name] = COMMANDS["pulse"].format(app="bench.pg_service:app") + f" --limit 1024 --http-slots {width}"
     Path("result").mkdir()
     Path("result/environment.json").write_text(json.dumps(meta, indent=2)+"\n")
     with open("result/samples.jsonl","x") as output:
         for index, group in enumerate(order):
             for name in group:
-                await trial(name, cpu, index, output)
+                await trial(name, cpu, index, output, slots, measured)
 
 
 if __name__ == "__main__":

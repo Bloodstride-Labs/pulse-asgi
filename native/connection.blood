@@ -39,7 +39,7 @@ priv fn wake(s: u64, slot: std.ffi.CStr, target: std.ffi.CStr, op: i64) needs { 
             // Ordinary disconnects have a grace interval. An expired slot
             // holder or waiter has already used its entire request budget.
             let x = get(s, c"exchange")
-            if flag(get(s, c"worker"), c"admission") && !flag(x, c"ws") {
+            if flag(get(s, c"worker"), c"http_slots") && !flag(x, c"ws") {
                 let _ = run(get(x, c"task"), c"cancel")
             }
             reject(s, 504)
@@ -178,20 +178,62 @@ priv fn app_call(w: u64, x: u64, spec: u64) -> u64 needs { Py } {
     Py.call(get(w, c"invoke"), get(w, c"app"), spec, recv, send)
 }
 
-// Acquire inside the tracked request task. Queued time counts against
-// the original request deadline. A cancelled waiter never owns a permit.
+// Enqueue in parser launch order, even when the loop defers task starts.
+// The request task owns its original timeout and cancellation throughout.
 priv fn admitted(x: u64, pc: i64) -> u64 needs { Py } {
-    let s = get(x, c"connection")
-    let w = get(s, c"worker")
-    if pc == 0 { return Py.step(1, run(get(w, c"admission"), c"acquire")) }
-    if pc == 1 {
-        set(x, c"admitted", Py.yes(1))
+    if pc == 0 {
+        if !flag(x, c"admitted") { return Py.step(1, get(x, c"ticket")) }
+    }
+    if pc <= 1 {
+        let s = get(x, c"connection")
         let spec = get(x, c"waiting_scope")
         set(x, c"waiting_scope", Py.nil())
         if flag(s, c"closed") { return done(Py.nil()) }
-        return Py.step(2, app_call(w, x, spec))
+        return Py.step(2, app_call(get(s, c"worker"), x, spec))
     }
     done(Py.nil())
+}
+
+priv fn start_http(w: u64, x: u64, spec: u64) -> u64 needs { Py } {
+    let free = Py.integer(get(w, c"free_slots"))
+    if free > 0 {
+        set(w, c"free_slots", Py.num(free - 1))
+        set(x, c"admitted", Py.yes(1))
+        return app_call(w, x, spec)
+    }
+    let ticket = call(get(w, c"new_ticket"))
+    set(x, c"waiting_scope", spec)
+    set(x, c"ticket", ticket)
+    let _ = two(Py.attr(get(w, c"waiters"), c"__setitem__"), ticket, x)
+    two(get(w, c"drive"), Py.num(16), x)
+}
+
+// Transfer a live slot directly to the oldest waiter. Assign ownership
+// before waking it so cancellation between wakeup and resume cannot leak.
+priv fn return_slot(w: u64, x: u64) needs { Py } {
+    let queue = get(w, c"waiters")
+    let ticket = get(x, c"ticket")
+    if ticket != Py.nil() {
+        let _ = two(Py.attr(queue, c"pop"), ticket, Py.nil())
+        set(x, c"ticket", Py.nil())
+    }
+    if !flag(x, c"admitted") { return }
+    set(x, c"admitted", Py.yes(0))
+    while Py.size(queue) > 0 {
+        let item = send_to(queue, c"popitem", Py.yes(0))
+        let gate = Py.arg(item, 0)
+        let waiter = Py.arg(item, 1)
+        if Py.truth(run(gate, c"done")) == 1 { continue }
+        if flag(get(waiter, c"connection"), c"closed") {
+            let _ = run(gate, c"cancel")
+            continue
+        }
+        set(waiter, c"admitted", Py.yes(1))
+        set(waiter, c"ticket", Py.nil())
+        let _ = send_to(gate, c"set_result", Py.nil())
+        return
+    }
+    set(w, c"free_slots", Py.num(Py.integer(get(w, c"free_slots"))+1))
 }
 
 priv fn start_app(s: u64, spec: u64) needs { Py } {
@@ -211,9 +253,8 @@ priv fn start_app(s: u64, spec: u64) needs { Py } {
     }
     extend(s, c"deadline", c"request_due", 9, get(w, c"request_timeout"))
     let reactor = get(w, c"loop")
-    let co = if flag(w, c"admission") && !flag(x, c"ws") {
-        set(x, c"waiting_scope", spec)
-        two(get(w, c"drive"), Py.num(16), x)
+    let co = if flag(w, c"http_slots") && !flag(x, c"ws") {
+        start_http(w, x, spec)
     } else { app_call(w, x, spec) }
     // Start in an isolated Task, after the parser has returned. The app
     // runs to its first await without an extra event-loop turn. Preserve
@@ -236,10 +277,7 @@ priv fn completed(x: u64, task: u64) needs { Py } {
     let w = get(s, c"worker")
     // The completion callback covers success, application failure, timeout
     // and cancellation. Do not release on the final body before app cleanup.
-    if flag(x, c"admitted") {
-        set(x, c"admitted", Py.yes(0))
-        let _ = run(get(w, c"admission"), c"release")
-    }
+    if flag(w, c"http_slots") && !flag(x, c"ws") { return_slot(w, x) }
     // A stream may exit through cancellation or an exception without a final body.
     if flag(x, c"streaming") { end_stream(w, x) }
     let _ = send_to(get(w, c"tasks"), c"discard", task)

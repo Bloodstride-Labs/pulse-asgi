@@ -63,7 +63,9 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         set(w, c"active", Py.dict())
         set(w, c"tasks", call(builtin(c"set")))
         if flag(w, c"http_slots") {
-            set(w, c"admission", one(aio(c"BoundedSemaphore"), get(w, c"http_slots")))
+            set(w, c"free_slots", get(w, c"http_slots"))
+            set(w, c"waiters", call(symbol(c"collections", c"OrderedDict")))
+            set(w, c"new_ticket", Py.attr(reactor, c"create_future"))
         }
         set(w, c"streams", Py.num(0))
         set(w, c"flush_interval", one(builtin(c"float"), Py.text(c"0.002")))
