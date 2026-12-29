@@ -73,6 +73,8 @@ def main():
                    help="Use a worker-local Linux timerfd for short relative timers")
     p.add_argument("--coalesce-streams", action="store_true",
                    help="Combine small HTTP/1.1 body fragments in bounded chunks")
+    p.add_argument("--http-slots", type=positive,
+                   help="Limit concurrent HTTP application calls per worker. Other requests queue in arrival order")
     p.add_argument("--starts-per-turn", type=positive,
                    help="Limit HTTP application starts per event-loop turn to improve fairness during bursts")
     args = p.parse_args()
@@ -91,12 +93,16 @@ def main():
         p.error("expected --port in 1..65535")
     if args.reload_on_hup and (args.workers < 2 or not args.ready_dir):
         p.error("--reload-on-hup requires at least two workers and --ready-dir")
+    if args.http_slots is not None and args.http_slots > args.limit:
+        p.error("--http-slots must not exceed --limit")
     if args.check_config:
         fields = ("host", "port", "workers", "limit", "backlog", "max_restarts",
                   "max_body", "max_message", "keep_alive", "read_timeout",
                   "request_timeout", "write_timeout", "ws_timeout", "lifespan_timeout",
                   "grace", "lifespan", "access_log", "access_log_json", "unbuffered", "log_level", "ready_dir", "precise_timers", "coalesce_streams", "starts_per_turn")
         report = {key: getattr(args, key) for key in fields}
+        if args.http_slots is not None:
+            report["http_slots"] = args.http_slots
         if args.reload_on_hup:
             report["reload_on_hup"] = True
         if args.fd is not None:

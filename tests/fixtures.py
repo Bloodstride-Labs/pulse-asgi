@@ -101,3 +101,17 @@ async def json_headers(scope, receive, send):
         headers.reverse()
     await send({"type": "http.response.start", "status": 200, "headers": headers})
     await send({"type": "http.response.body", "body": b"{}"})
+
+async def gated(scope, receive, send):
+    if scope["type"] != "http":
+        return await app(scope, receive, send)
+    control = Path(os.environ["PULSE_CONTROL"])
+    path = scope["path"].strip("/")
+    record(path)
+    if path == "raise":
+        raise ValueError("test")
+    if path == "hold":
+        while not (control / "release").exists():
+            await asyncio.sleep(.01)
+    await send({"type": "http.response.start", "status": 200})
+    await send({"type": "http.response.body", "body": b"ok"})

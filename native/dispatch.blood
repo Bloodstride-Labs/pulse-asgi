@@ -8,7 +8,7 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
         if error != Py.nil() { Py.raise_error(error) }
         return done(value)
     }
-    if op == 20 || op == 21 || op == 30 || op == 10 || op == 11 {
+    if op == 20 || op == 21 || op == 30 || op == 10 || op == 11 || op == 16 {
         let pc = Py.integer(arg)
         let v = value
         let err = error
@@ -19,6 +19,7 @@ pub fn dispatch(op: i64, s: u64, arg: u64, value: u64, error: u64) -> u64 needs 
             return 0
         }
         if op == 21 { return report_life(s, v) }
+        if op == 16 { return admitted(s, pc) }
         if op == 10 { return receive(s, pc, v) }
         return deliver(s, pc, v)
     }

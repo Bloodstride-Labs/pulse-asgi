@@ -43,6 +43,13 @@ class ConfigReport(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIs(json.loads(result.stdout)["reload_on_hup"], True)
 
+    def test_http_slots(self):
+        for value in ("0", "-1", "9"):
+            self.assertEqual(self.inspect("--limit", "8", "--http-slots", value).returncode, 2)
+        result = self.inspect("--http-slots", "8", "--limit", "128")
+        self.assertEqual(json.loads(result.stdout)["http_slots"], 8)
+        self.assertNotIn("http_slots", json.loads(self.inspect().stdout))
+
     def test_multi_worker(self):
         r = self.inspect("--workers", "2", "--limit", "128", "--read-timeout", ".25",
                          "--max-message", "5000", "--no-lifespan")
