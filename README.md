@@ -61,6 +61,28 @@ Press Ctrl+C in the first terminal to stop the server.
 
 For the repository’s unchanged framework fixtures, install the benchmark requirements and run `pulse-asgi bench.apps:star` or `pulse-asgi bench.apps:fast` from a clean checkout with the installed wheel. Use `--no-lifespan` only for apps without lifespan support. Startup failures stop the worker.
 
+## Serve on an inherited TCP listener
+
+A Linux process manager can now bind the port once and pass the listening socket to Pulse. Use the current source build. The published alpha wheel predates this option.
+
+~~~python
+import socket
+import subprocess
+import sys
+
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 8000))
+    listener.listen(128)
+    fd = listener.fileno()
+    subprocess.run([sys.executable, "-m", "pulse_asgi", "main:app",
+                    "--fd", str(fd), "--workers", "2"],
+                   pass_fds=(fd,), check=True)
+~~~
+
+Use a listening IPv4 or IPv6 TCP descriptor numbered 3 or higher. Omit --host and --port. The supervisor holds its copy and passes it to every worker, including replacements. Each worker still runs its own application lifespan. The manager owns its original descriptor and can reuse it after Pulse stops. The shared socket becomes nonblocking and the event loop can apply the configured backlog. Keep the manager from accepting requests on it.
+
+With --fd, --check-config validates the arguments and reports null host and port without opening the descriptor. Actual socket validation happens at startup. Existing connections stay with the worker that accepted them. The listener alone cannot preserve in-flight requests through a forced stop.
+
 ## Inspect a deployment before startup
 
 From a checkout of this branch, run the following command before launching a service.

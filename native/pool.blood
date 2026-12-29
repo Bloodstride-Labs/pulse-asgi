@@ -1,6 +1,18 @@
 namespace pulse
 
-// Separate interpreters with independent event loops and SO_REUSEPORT listeners.
+// Separate event loops use SO_REUSEPORT or one manager-owned TCP listener.
+priv fn spawn_worker(w: u64) -> u64 needs { Py } {
+    let popen = symbol(c"subprocess", c"Popen")
+    if !flag(w, c"listener") { return one(popen, get(w, c"command")) }
+    // Keep the listener in the supervisor for replacement workers. Pass only
+    // this descriptor explicitly, even though it is non-inheritable by default.
+    let fds = Py.list()
+    Py.append(fds, get(w, c"fd"))
+    let kw = Py.dict()
+    set(kw, c"args", get(w, c"command"))
+    set(kw, c"pass_fds", fds)
+    Py.named(popen, kw)
+}
 priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
     if err != Py.nil() {
         Py.raise_error(err)
@@ -48,7 +60,7 @@ priv fn supervise(w: u64, pc: i64, err: u64) -> u64 needs { Py } {
             }
             set(w, c"restarts", Py.num(count + 1))
         }
-        let proc = one(symbol(c"subprocess", c"Popen"), get(w, c"command"))
+        let proc = spawn_worker(w)
         if child == Py.nil() {
             let _ = send_to(children, c"append", proc)
         } else {

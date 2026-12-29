@@ -23,6 +23,17 @@ class ConfigReport(unittest.TestCase):
         self.assertEqual((c["port"], c["workers"], c["limit"]), (8000, 1, 512))
         self.assertEqual(c["max_body"], 16777216)
 
+    def test_inherited_listener_config_does_not_touch_descriptor(self):
+        result = self.inspect("--fd", "9876", "--workers", "2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["fd"], 9876)
+        self.assertIsNone(report["host"])
+        self.assertIsNone(report["port"])
+        for args in [("--fd", "2"), ("--fd", "3", "--port", "8000"),
+                     ("--host", "127.0.0.1", "--fd", "3")]:
+            self.assertEqual(self.inspect(*args).returncode, 2)
+
     def test_multi_worker(self):
         r = self.inspect("--workers", "2", "--limit", "128", "--read-timeout", ".25",
                          "--max-message", "5000", "--no-lifespan")
