@@ -4,29 +4,7 @@ import json
 import math
 
 
-class AdmissionLimit:
-    """Bound active calls and optional waiters on a single worker event loop."""
-
-    def __init__(self, app, *, active, waiting=0, timeout=0.25, retry_after=1):
-        for n, low in ((active, 1), (waiting, 0), (retry_after, 0)):
-            if type(n) is not int or not low <= n <= 2**31-1:
-                raise ValueError("invalid admission limit")
-        if type(timeout) not in (int, float) or not 0 < timeout <= 3600 or not math.isfinite(timeout):
-            raise ValueError("invalid queue timeout")
-        self.capacity = active
-        self.app = app
-        self.slots = asyncio.Semaphore(active)
-        self.waiting = waiting
-        self.timeout = timeout
-        self.retry = str(retry_after).encode("ascii")
-        self.queued = self.running = self.rejected = self.expired = 0
-
-    def snapshot(self):
-        """Return only aggregate counters for this event loop."""
-        return {"active": self.running, "waiting": self.queued,
-                "active_limit": self.capacity, "waiting_limit": self.waiting,
-                "rejected": self.rejected, "expired": self.expired}
-
+class _PressureEndpoint:
     def with_pressure(self, path):
         """Wrap the limiter with an explicit HTTP status route outside its admission queue."""
         if (not isinstance(path, str) or not path.startswith("/") or path == "/"
@@ -50,6 +28,30 @@ class AdmissionLimit:
             await send({"type": "http.response.body", "body": b"" if method == "HEAD" else data})
 
         return endpoint
+
+
+class AdmissionLimit(_PressureEndpoint):
+    """Bound active calls and optional waiters on a single worker event loop."""
+
+    def __init__(self, app, *, active, waiting=0, timeout=0.25, retry_after=1):
+        for n, low in ((active, 1), (waiting, 0), (retry_after, 0)):
+            if type(n) is not int or not low <= n <= 2**31-1:
+                raise ValueError("invalid admission limit")
+        if type(timeout) not in (int, float) or not 0 < timeout <= 3600 or not math.isfinite(timeout):
+            raise ValueError("invalid queue timeout")
+        self.capacity = active
+        self.app = app
+        self.slots = asyncio.Semaphore(active)
+        self.waiting = waiting
+        self.timeout = timeout
+        self.retry = str(retry_after).encode("ascii")
+        self.queued = self.running = self.rejected = self.expired = 0
+
+    def snapshot(self):
+        """Return only aggregate counters for this event loop."""
+        return {"active": self.running, "waiting": self.queued,
+                "active_limit": self.capacity, "waiting_limit": self.waiting,
+                "rejected": self.rejected, "expired": self.expired}
 
     async def _reject(self, send):
         self.rejected += 1
@@ -88,3 +90,36 @@ class AdmissionLimit:
         finally:
             self.running -= 1
             self.slots.release()
+
+class RouteAdmission(_PressureEndpoint):
+    """Independent worker-local limits around one ASGI application."""
+
+    def __init__(self, app, *, routes, default):
+        if not isinstance(routes, dict) or not isinstance(default, dict):
+            raise TypeError("expected route and default limit dictionaries")
+        self.app = app
+        self._default = AdmissionLimit(app, **default)
+        self._routes = {}
+        for prefix, limits in routes.items():
+            if (not isinstance(prefix, str) or not prefix.startswith("/")
+                    or not prefix.isprintable() or any(c in prefix for c in "?#")
+                    or any(part in ("", ".", "..") for part in prefix.split("/")[1:])):
+                raise ValueError("expected an absolute, non-root route without a trailing slash")
+            if not isinstance(limits, dict):
+                raise TypeError("expected a limit dictionary per route")
+            self._routes[prefix] = AdmissionLimit(app, **limits)
+        self._prefixes = sorted(self._routes, key=len, reverse=True)
+
+    def snapshot(self):
+        """No request paths, headers or query strings appear in this report."""
+        return {"default": self._default.snapshot(),
+                "routes": {key: pool.snapshot() for key, pool in self._routes.items()}}
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        for prefix in self._prefixes:
+            if path == prefix or path.startswith(prefix + "/"):
+                return await self._routes[prefix](scope, receive, send)
+        return await self._default(scope, receive, send)

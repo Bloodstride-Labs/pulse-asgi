@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 import pytest
-from pulse_asgi.admission import AdmissionLimit
+from pulse_asgi.admission import AdmissionLimit, RouteAdmission
 
 
 def test_cancellation_timeout_and_overflow():
@@ -162,3 +162,96 @@ def test_live_pressure_under_load(tmp_path):
                 gate.unlink(missing_ok=True)
             assert held_request.result().content == b"ok"
             assert client.get("/internal/pressure").json()["active"] == 0
+
+def test_route_admission():
+    async def scenario():
+        release = asyncio.Event()
+        started = asyncio.Event()
+        messages = []
+
+        async def emit(message):
+            messages.append(message)
+
+        async def app(scope, receive, send):
+            if scope.get("path") == "/bulk/hold":
+                started.set()
+                await release.wait()
+            return scope["type"]
+
+        limits = {"/bulk": {"active": 1, "waiting": 1, "timeout": 5, "retry_after": 9},
+                  "/bulk/health": {"active": 1}}
+        pools = RouteAdmission(app, routes=limits, default={"active": 1})
+        def request(path):
+            return pools({"type": "http", "path": path, "query_string": b"secret"}, None, emit)
+
+        first = asyncio.create_task(request("/bulk/hold"))
+        await asyncio.wait_for(started.wait(), timeout=2)
+        waiting = asyncio.create_task(request("/bulk"))
+        await asyncio.sleep(0)
+        assert pools.snapshot()["routes"]["/bulk"]["waiting"] == 1
+        await request("/bulk/healthier")
+        assert messages[0]["status"] == 503
+        assert dict(messages[0]["headers"])[b"retry-after"] == b"9"
+        for path in ("/bulk/health", "/bulk/health/live", "/bulky", "/"):
+            assert await asyncio.wait_for(request(path), timeout=1) == "http"
+        for kind in ("lifespan", "websocket"):
+            assert await pools({"type": kind}, None, emit) == kind
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        assert pools.snapshot()["routes"]["/bulk"]["waiting"] == 0
+        release.set()
+        await first
+        assert await request("/bulk/again") == "http"
+        assert pools.snapshot()["routes"]["/bulk"]["active"] == 0
+        assert pools.snapshot()["default"]["rejected"] == 0
+        for prefix in ("", "/", "bulk", "/x/", "/x//a", "/./a", "/x/..", "/x?a", "/x#b"):
+            with pytest.raises(ValueError):
+                RouteAdmission(app, routes={prefix: {"active": 1}}, default={"active": 1})
+        with pytest.raises(ValueError):
+            RouteAdmission(app, routes={"/bad": {"active": 0}}, default={"active": 1})
+    asyncio.run(scenario())
+
+
+async def routed_app(scope, receive, send):
+    if scope["type"] == "lifespan":
+        while True:
+            event = await receive()
+            with Path(os.environ["ROUTE_EVENTS"]).open("a", encoding="utf8") as log:
+                log.write(event["type"] + "\n")
+            await send({"type": event["type"] + ".complete"})
+            if event["type"] == "lifespan.shutdown":
+                return
+    path = "/hold" if scope["path"] == "/bulk/hold" else "/"
+    await held(dict(scope, path=path), receive, send)
+
+
+routed = RouteAdmission(routed_app, routes={"/bulk": {"active": 1}},
+                        default={"active": 2}).with_pressure("/internal/pools")
+
+
+def test_live_route_isolation_and_lifespan(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import httpx
+    from .test_apps import server
+    from .test_protocol import wait_for
+
+    gate, events = tmp_path / "held", tmp_path / "events"
+    env = {"ADMISSION_GATE": str(gate), "ROUTE_EVENTS": str(events)}
+    with server("tests.test_admission:routed", env=env) as (port, _):
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client, ThreadPoolExecutor(1) as pool:
+            pending = pool.submit(client.get, "/bulk/hold")
+            try:
+                wait_for(gate.exists)
+                assert client.get("/bulk?test=1").status_code == 503
+                assert client.get("/bulkhead").status_code == 200
+                assert client.get("/health").status_code == 200
+                pressure = client.get("/internal/pools").json()
+                assert pressure["routes"]["/bulk"]["active"] == 1
+                assert pressure["default"]["rejected"] == 0
+                assert not pending.done()
+            finally:
+                gate.unlink(missing_ok=True)
+            assert pending.result().status_code == 200
+            assert client.get("/bulk").status_code == 200
+    assert events.read_text().splitlines() == ["lifespan.startup", "lifespan.shutdown"]
