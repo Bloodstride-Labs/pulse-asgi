@@ -255,3 +255,54 @@ def test_live_route_isolation_and_lifespan(tmp_path):
             assert pending.result().status_code == 200
             assert client.get("/bulk").status_code == 200
     assert events.read_text().splitlines() == ["lifespan.startup", "lifespan.shutdown"]
+
+
+def test_custom_pressure_endpoint_with_query_string():
+    """A custom pressure path answers the same with a query string, headers
+    and a client address present, and none of them leak into the report."""
+    import json
+
+    async def scenario():
+        async def app(scope, receive, send):
+            raise AssertionError("pressure route must not reach the app")
+
+        probe = AdmissionLimit(app, active=2, waiting=1).with_pressure("/ops/pressure")
+
+        async def call(method):
+            events = []
+
+            async def send(message):
+                events.append(message)
+
+            await probe(
+                {"type": "http", "method": method, "path": "/ops/pressure",
+                 "query_string": b"verbose=1&token=secret",
+                 "headers": [(b"host", b"example.test"),
+                             (b"authorization", b"Bearer secret")],
+                 "client": ("203.0.113.7", 49152)},
+                None, send)
+            return events
+
+        get = await call("GET")
+        assert get[0]["status"] == 200
+        headers = dict(get[0]["headers"])
+        assert headers[b"cache-control"] == b"no-store"
+        assert headers[b"content-type"] == b"application/json"
+        body = get[1]["body"]
+        assert int(headers[b"content-length"]) == len(body)
+        report = json.loads(body)
+        assert report == {"active": 0, "waiting": 0, "active_limit": 2,
+                          "waiting_limit": 1, "rejected": 0, "expired": 0}
+        assert b"secret" not in body and b"203.0.113.7" not in body
+
+        head = await call("HEAD")
+        assert head[0]["status"] == 200
+        assert head[1]["body"] == b""
+        assert dict(head[0]["headers"])[b"content-length"] == headers[b"content-length"]
+
+        put = await call("PUT")
+        assert put[0]["status"] == 405
+        assert dict(put[0]["headers"])[b"allow"] == b"GET, HEAD"
+        assert put[1]["body"] == b""
+
+    asyncio.run(scenario())
