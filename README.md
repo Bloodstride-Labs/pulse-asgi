@@ -10,6 +10,9 @@ Run FastAPI and Starlette applications with a server written in Blood. Pulse loa
 
 [Website](https://pulse-asgi.vercel.app) · [Releases](https://github.com/Bloodstride-Labs/pulse-asgi/releases) · [CI](https://github.com/Bloodstride-Labs/pulse-asgi/actions/workflows/verify.yml) · [Benchmarks](bench/README.md) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
+**Try it offline** · [Check the latency budget for a batch](examples/first_run.py) · [Find an open starter task](https://github.com/Bloodstride-Labs/pulse-asgi/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+-linked%3Apr+label%3A%22good+first+issue%22)
+
+Report a slow request in the final partial window. No running server is needed. From this checkout with Python 3.12+, run `python -m examples.first_run`. Expect `Slow window starts at line 3`.
 
 **[Open the workbench · Inspect request latency](https://pulse-asgi.vercel.app/workbench/)**
 

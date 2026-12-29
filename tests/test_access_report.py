@@ -59,3 +59,9 @@ class WindowReport(unittest.TestCase):
         first, last = map(json.loads, run.stdout.splitlines())
         self.assertEqual(first["violations"], ["p95"])
         self.assertEqual(last["violations"], [])
+
+    def test_first_run(self):
+        example = subprocess.run([sys.executable, "-m", "examples.first_run"],
+                                 capture_output=True, text=True, timeout=10)
+        self.assertEqual(example.returncode, 0, example.stderr)
+        self.assertEqual(example.stdout.strip(), "Slow window starts at line 3")
