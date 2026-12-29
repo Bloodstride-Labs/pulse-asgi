@@ -203,6 +203,23 @@ app = AdmissionLimit(application, active=32, waiting=8, timeout=0.2, retry_after
 
 Each worker admits up to 32 active HTTP calls and eight waiters. The example gives a waiter 200 ms to acquire a slot. Overflow and queue timeouts return an empty 503 with Retry-After in seconds. Active calls hold a slot through streaming and cleanup. Caller cancellation and application exceptions release it. WebSocket and lifespan scopes pass through. Use one instance per event loop. This complements the server connection limit. The running and queued counters are instantaneous, rejected counts all refusals, and expired counts only queue timeouts.
 
+## Keep bulk requests from occupying every slot
+
+~~~python
+from pulse_asgi.admission import RouteAdmission
+from myservice import app as application
+
+limits = RouteAdmission(application, routes={
+    "/bulk": {"active": 2, "waiting": 4, "timeout": 0.5},
+    "/bulk/status": {"active": 4},
+}, default={"active": 16})
+app = limits.with_pressure("/internal/pools")
+~~~
+
+Each worker owns three independent pools in this example. The longest matching prefix wins on the decoded ASGI path, including the exact prefix or a slash followed by more segments. Matching is case-sensitive and ignores query strings. Requests to /bulk/status/42 use the four-slot pool. Both /bulkhead and /health use the default pool. Configure absolute prefixes without trailing slashes. Use the default pool for the root.
+
+Active limits add up across pools and workers. This isolates admission queues only. All routes still share CPU, memory and the server connection limit. Lifespan and WebSocket scopes go directly to the original application. The optional pressure endpoint returns default and per-prefix counters outside the queues. Protect it from public traffic.
+
 ## Inspect pressure during overload
 
 ```python
