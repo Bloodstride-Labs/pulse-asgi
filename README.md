@@ -245,3 +245,19 @@ pulse-asgi main:app --workers 1 --starts-per-turn 2 --precise-timers --coalesce-
 - **Stream coalescing.** Blood combines small immutable HTTP/1.1 fragments into bounded chunks. The first fragment can wait for the shared two-millisecond flush timer. Completion, pressure or 32 fragments trigger a flush. Event-loop stalls can increase that wait. Keep this disabled when immediate first bytes matter. The unbuffered switch bypasses this batching.
 
 All three controls are opt-in. Drop the flags to return to the previous defaults. In the mixed-traffic GitHub workflow, select the precise profile for these three settings, then choose full for the six-server comparison or paired for six alternating runs against Granian. See environment.json for the actual flags. Always compare the same runner, traffic mix, error count and concurrency.
+
+## Drain HTTP pools during a rolling restart
+
+From the worker’s own event loop, stop routing new traffic to the worker, then call the limiter from a control task outside the admitted requests.
+
+~~~python
+limiter.start_drain()
+try:
+    await asyncio.wait_for(limiter.wait_drained(), timeout=30)
+except TimeoutError:
+    print(limiter.snapshot())
+~~~
+
+AdmissionLimit and RouteAdmission close their pools to new HTTP calls immediately and permanently. The calls receive 503 and Retry-After. Already queued calls retain their original timeouts. Draining finishes when all admitted application calls, including streaming responses and their cleanup, have returned. Timing out the wait does not cancel that work. A pressure route mounted with with_pressure stays available. WebSockets and lifespan bypass the HTTP pools.
+
+Call this once per worker before stopping the server. It does not close sockets or shut down the process. Never wait inside an admitted request, as it would wait for itself.

@@ -46,6 +46,27 @@ class AdmissionLimit(_PressureEndpoint):
         self.timeout = timeout
         self.retry = str(retry_after).encode("ascii")
         self.queued = self.running = self.rejected = self.expired = 0
+        self._drained = None
+
+    @property
+    def draining(self):
+        return self._drained is not None
+
+    def start_drain(self):
+        """Stop admitting HTTP requests. Existing waiters retain their places."""
+        if not self.draining:
+            self._drained = asyncio.Event()
+            self._notify_idle()
+
+    def _notify_idle(self):
+        if self._drained is not None and self.running == self.queued == 0:
+            self._drained.set()
+
+    async def wait_drained(self):
+        """Wait for admitted calls, including queued calls, to leave the pool."""
+        if not self.draining:
+            raise RuntimeError("Call start_drain() before waiting")
+        await self._drained.wait()
 
     def snapshot(self):
         """Return only aggregate counters for this event loop."""
@@ -63,10 +84,13 @@ class AdmissionLimit(_PressureEndpoint):
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if self.draining:
+            return await self._reject(send)
         if self.slots.locked():
             if self.queued >= self.waiting:
                 return await self._reject(send)
             self.queued += 1
+            acquired = False
             try:
                 async with asyncio.timeout(self.timeout):
                     await self.slots.acquire()
@@ -77,6 +101,10 @@ class AdmissionLimit(_PressureEndpoint):
                 acquired = True
             finally:
                 self.queued -= 1
+                # A successful waiter moves to running without yielding.
+                # Signalling here on success could report a false idle gap.
+                if not acquired:
+                    self._notify_idle()
             if not acquired:
                 return await self._reject(send)
         else:
@@ -90,6 +118,8 @@ class AdmissionLimit(_PressureEndpoint):
         finally:
             self.running -= 1
             self.slots.release()
+            self._notify_idle()
+
 
 class RouteAdmission(_PressureEndpoint):
     """Independent worker-local limits around one ASGI application."""
@@ -109,6 +139,21 @@ class RouteAdmission(_PressureEndpoint):
                 raise TypeError("expected a limit dictionary per route")
             self._routes[prefix] = AdmissionLimit(app, **limits)
         self._prefixes = sorted(self._routes, key=len, reverse=True)
+
+    @property
+    def draining(self):
+        return self._default.draining
+
+    def start_drain(self):
+        """Close every pool synchronously on the owning event loop."""
+        self._default.start_drain()
+        for pool in self._routes.values():
+            pool.start_drain()
+
+    async def wait_drained(self):
+        await self._default.wait_drained()
+        for pool in self._routes.values():
+            await pool.wait_drained()
 
     def snapshot(self):
         """No request paths, headers or query strings appear in this report."""
