@@ -1,0 +1,72 @@
+{
+  "order": [
+    [
+      "before",
+      "pulse",
+      "uvicorn",
+      "granian"
+    ],
+    [
+      "pulse",
+      "granian",
+      "before",
+      "uvicorn"
+    ],
+    [
+      "granian",
+      "uvicorn",
+      "pulse",
+      "before"
+    ],
+    [
+      "uvicorn",
+      "before",
+      "granian",
+      "pulse"
+    ]
+  ],
+  "cpu": 0,
+  "clients": [
+    1,
+    3
+  ],
+  "siblings": [
+    0,
+    2
+  ],
+  "postgres": "16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+  "pool": 16,
+  "versions": {
+    "fastapi": "0.168.5",
+    "uvicorn": "0.58.0",
+    "granian": "2.8.10",
+    "uvloop": "0.24.0",
+    "aiohttp": "3.14.5",
+    "asyncpg": "0.31.0",
+    "PyJWT": "2.15.1"
+  },
+  "python": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "system": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "commands": {
+    "pulse": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024 --http-slots 16",
+    "granian": "granian --interface asgi --http 1 --http1-keep-alive --workers 1 --log-level warning --port 18571 bench.pg_service:app",
+    "uvicorn": "uvicorn bench.pg_service:app --port 18571 --workers 1 --log-level warning --no-access-log --timeout-keep-alive 5",
+    "before": "pulse_asgi bench.pg_service:app --port 18571 --workers 1 --log-level warning --keep-alive 5 --limit 1024"
+  },
+  "model": "model name\t: Intel(R) Xeon(R) 6975P-C",
+  "data": "6fa9b39633053b032f4586f466d2d283a163af928111f9bc061dbe109c0f2f68",
+  "binary": {
+    "pulse": "7ae812a85c77d2b39a9b79e52d35d2c1f04e088224587f6f8bb6a9144d963409",
+    "before": "1d0d2f7929cd7315faa9e24dc7c9c6e6696c4eaadbc48935babf2a8ded79795c"
+  },
+  "warmup_seconds": 1,
+  "measured_seconds": 4,
+  "concurrency": [
+    128,
+    256,
+    512
+  ],
+  "http_slots": 16,
+  "workflow_sha": "5ef85d91c6e60d58f7036f7fb1fd7cd0efcb8f2b",
+  "run_id": "52522883330"
+}
