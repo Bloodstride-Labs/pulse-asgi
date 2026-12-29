@@ -261,3 +261,13 @@ except TimeoutError:
 AdmissionLimit and RouteAdmission close their pools to new HTTP calls immediately and permanently. The calls receive 503 and Retry-After. Already queued calls retain their original timeouts. Draining finishes when all admitted application calls, including streaming responses and their cleanup, have returned. Timing out the wait does not cancel that work. A pressure route mounted with with_pressure stays available. WebSockets and lifespan bypass the HTTP pools.
 
 Call this once per worker before stopping the server. It does not close sockets or shut down the process. Never wait inside an admitted request, as it would wait for itself.
+
+## Catch bursts across reporting boundaries
+
+~~~sh
+python -m pulse_asgi.access_report --window-lines 1000 --step-lines 100 --max-failure-ppm 10000 --p95-ms 250 --strict < access.ndjson
+~~~
+
+Run from the current checkout. After the first 1,000 lines, advance by 100 lines per report. A burst split between two fixed blocks can now fail the overlapping window. The command exits with status 1 if any window fails or there are no reports. A partial final window is emitted only when new lines arrived since the last full report. Do not add overlapping counts together.
+
+In Python pass step to windows. The step defaults to the window size for disjoint reports. Overlap retains up to one million parsed observations. Raw paths, headers and bodies are excluded. Each line is parsed once. A reversible histogram tracks latency percentiles with millisecond upper bounds and a separate overflow count above ten seconds. Windows use input order, independent of elapsed wall time.
