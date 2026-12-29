@@ -76,3 +76,18 @@ async def app(scope, receive, send):
 async def fail(scope, receive, send):
     await receive()
     await send({"type":"lifespan.startup.failed", "message":"fixture startup failure"})
+
+async def reload_app(scope, receive, send):
+    if scope["type"] != "lifespan":
+        return await app(scope, receive, send)
+    control = Path(os.environ["PULSE_CONTROL"])
+    if (control / "fail").exists():
+        await receive()
+        (control / "rejected").touch()
+        await send({"type": "lifespan.startup.failed", "message": "test rejection"})
+        return
+    if (control / "hold").exists():
+        (control / "waiting").touch()
+        while (control / "hold").exists():
+            await asyncio.sleep(.02)
+    await app(scope, receive, send)
