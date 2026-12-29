@@ -1,0 +1,46 @@
+name: Authenticated PostgreSQL comparison
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['bench/pg_*', '.github/workflows/postgres.yml']
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build two isolated Pulse packages on the same runner
+        run: |
+          sh scripts/toolchain.sh
+          export PATH="$PWD/.work/blood:$PATH"
+          python -m pip install build -r bench/requirements.txt asyncpg==0.31.0 'PyJWT>=2.12,<3'
+          mkdir -p .work/base .work/trial/bench
+          git archive 73b760e9d04d21a46819d7611bb7e4e91b3e518f | tar -xC .work/base
+          cp bench/{__init__.py,run.py,mixed64.py,catalog.py,catalog.csv,pg_service.py,pg_bench.py} .work/trial/bench
+          python -m build --wheel .work/base
+          python -m build --wheel
+          python -m pip install --no-deps --target .work/trial/before .work/base/dist/*.whl
+          python -m pip install --no-deps --target .work/trial/pulse dist/*.whl
+      - name: Run load against a private PostgreSQL cluster
+        working-directory: .work/trial
+        run: |
+          ulimit -n 4096
+          export PATH="$(pg_config --bindir):$PATH"
+          export CATALOG_SOCKET="$(mktemp -d)"
+          initdb -D "$CATALOG_SOCKET/data" --auth-local=peer --auth-host=reject
+          pg_ctl -D "$CATALOG_SOCKET/data" -l "$CATALOG_SOCKET/postgres.log" -o "-k $CATALOG_SOCKET -c listen_addresses='' -c unix_socket_permissions=0700" -w start
+          trap 'pg_ctl -D "$CATALOG_SOCKET/data" -m fast -w stop' EXIT
+          python -m bench.pg_bench
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postgres
+          path: .work/trial/result/
+          if-no-files-found: error
