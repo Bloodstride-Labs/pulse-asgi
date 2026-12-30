@@ -222,3 +222,24 @@ def test_waiters_keep_order_after_disconnect(tmp_path):
                 assert sock.recv(512).startswith(b"HTTP/1.1 200")
             assert trace.read_text().splitlines()[-3:] == ["hold", "oldest", "newest"]
         assert httpx.get(f"http://127.0.0.1:{p}/next", trust_env=False).status_code == 200
+
+def test_abandoned_waiter_releases_hard_limit_without_disconnect_grace(tmp_path):
+    trace = tmp_path / "trace"
+    env = {"PULSE_CONTROL": str(tmp_path), "PULSE_TRACE": str(trace)}
+    with server("tests.fixtures:gated", "--http-slots", "1", "--limit", "2", env=env) as (p, _):
+        with dial(p) as active:
+            active.sendall(b"GET /hold HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n")
+            wait_for(lambda: trace.exists() and "hold" in trace.read_text().splitlines())
+            with dial(p) as abandoned:
+                abandoned.sendall(b"GET /abandoned HTTP/1.1\r\nHost: test\r\n\r\n")
+                time.sleep(.08)
+            # While the handler remains occupied, accept another connection.
+            # The old one-second cancellation delay would exhaust --limit.
+            time.sleep(.15)
+            with dial(p) as replacement:
+                replacement.sendall(b"GET /replacement HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n")
+                time.sleep(.08)
+                (tmp_path / "release").touch()
+                assert active.recv(512).startswith(b"HTTP/1.1 200")
+                assert replacement.recv(512).startswith(b"HTTP/1.1 200")
+            assert trace.read_text().splitlines()[-2:] == ["hold", "replacement"]

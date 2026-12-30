@@ -146,8 +146,18 @@ priv fn lost(s: u64) needs { Py } {
     if flag(s, c"ready") { let _ = run(get(s, c"ready"), c"set") }
     let x = get(s, c"exchange")
     if flag(x, c"task") {
-        disconnect(x, 1006)
         let task = get(x, c"task")
+        // A queued HTTP request has no application to notify. Unlink it now
+        // so a dropped connection cannot hold the task budget during grace.
+        let ticket = get(x, c"ticket")
+        if ticket != Py.nil() {
+            let _ = two(get(w, c"forget"), ticket, Py.nil())
+            set(x, c"ticket", Py.nil())
+            set(x, c"waiting_scope", Py.nil())
+            let _ = run(task, c"cancel")
+            return
+        }
+        disconnect(x, 1006)
         if Py.truth(run(task, c"done")) == 0 {
             let grace = if flag(x, c"finished") { get(w, c"grace") } else { Py.num(1) }
             set(x, c"cancel", two(Py.attr(get(w, c"loop"), c"call_later"), grace, Py.attr(task, c"cancel")))
@@ -204,23 +214,23 @@ priv fn start_http(w: u64, x: u64, spec: u64) -> u64 needs { Py } {
     let ticket = call(get(w, c"new_ticket"))
     set(x, c"waiting_scope", spec)
     set(x, c"ticket", ticket)
-    let _ = two(Py.attr(get(w, c"waiters"), c"__setitem__"), ticket, x)
+    let _ = two(get(w, c"enqueue"), ticket, x)
     two(get(w, c"drive"), Py.num(16), x)
 }
 
 // Transfer a live slot directly to the oldest waiter. Assign ownership
 // before waking it so cancellation between wakeup and resume cannot leak.
 priv fn return_slot(w: u64, x: u64) needs { Py } {
-    let queue = get(w, c"waiters")
     let ticket = get(x, c"ticket")
     if ticket != Py.nil() {
-        let _ = two(Py.attr(queue, c"pop"), ticket, Py.nil())
+        let _ = two(get(w, c"forget"), ticket, Py.nil())
         set(x, c"ticket", Py.nil())
     }
     if !flag(x, c"admitted") { return }
     set(x, c"admitted", Py.yes(0))
+    let queue = get(w, c"waiters")
     while Py.size(queue) > 0 {
-        let item = send_to(queue, c"popitem", Py.yes(0))
+        let item = one(get(w, c"dequeue"), Py.yes(0))
         let gate = Py.arg(item, 0)
         let waiter = Py.arg(item, 1)
         if Py.truth(run(gate, c"done")) == 1 { continue }

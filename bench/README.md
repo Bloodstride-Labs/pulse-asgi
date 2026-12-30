@@ -56,4 +56,4 @@ Use 128, 256 and 512 closed-loop HTTP/1.1 clients with a dedicated logical CPU f
 
 ## HTTP slot comparison
 
-The PostgreSQL workflow now uses commit bb12b02 with 16 HTTP slots as its control. Use the sweep for screening only. It runs two short rounds in opposite orders. Use comparison with an explicit slot count for four balanced rounds, four measured seconds per level and one second of warmup. Every run uses the same 16-connection PostgreSQL pool, signed-token checks and response oracles. The older published comparison used an unrestricted build as its control.
+The PostgreSQL workflow now compares a 32-slot candidate with commit 74b9e7c using 48 slots. The published direct handoff study used commit bb12b02 with 16 slots as its control. Use the sweep for screening only. It runs two short rounds in opposite orders. Use comparison with an explicit slot count for four balanced rounds, four measured seconds per level and one second of warmup. Every run uses the same 16-connection PostgreSQL pool, signed-token checks and response oracles. The older published comparison used an unrestricted build as its control.

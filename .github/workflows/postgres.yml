@@ -4,7 +4,7 @@ on:
     inputs:
       slots:
         type: number
-        default: 16
+        default: 32
         description: HTTP slots for the candidate
       study:
         type: choice
@@ -32,7 +32,7 @@ jobs:
           export PATH="$PWD/.work/blood:$PATH"
           python -m pip install build -r bench/requirements.txt asyncpg==0.31.0 'PyJWT>=2.12,<3'
           mkdir -p .work/base .work/trial/bench
-          git archive bb12b029d4b68713495cc14f194e532bda7e1d01 | tar -xC .work/base
+          git archive 74b9e7c312be23458aed79f82d0f24e3efbcb79d | tar -xC .work/base
           cp bench/{__init__.py,run.py,mixed64.py,catalog.py,catalog.csv,pg_service.py,pg_bench.py} .work/trial/bench
           python -m build --wheel .work/base
           python -m build --wheel
@@ -41,8 +41,8 @@ jobs:
       - name: Run load against a private PostgreSQL cluster
         working-directory: .work/trial
         env:
-          PULSE_STUDY: ${{ inputs.study || 'sweep' }}
-          PULSE_SLOTS: ${{ inputs.slots || 16 }}
+          PULSE_STUDY: ${{ inputs.study || 'comparison' }}
+          PULSE_SLOTS: ${{ inputs.slots || 32 }}
         run: |
           ulimit -n 4096
           export PATH="$(pg_config --bindir):$PATH"
