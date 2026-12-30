@@ -6,7 +6,7 @@
 
 Run FastAPI and Starlette applications with a server written in Blood. Pulse loads an ordinary Python `module:app`, starts an asyncio loop in each worker and speaks HTTP/1.1 and WebSockets.
 
-[Median latency with direct HTTP handoff](bench/handoff/README.md) · [Explore both hosts](https://pulse-asgi.vercel.app/#benchmarks)
+[Tail latency at 32 and 48 slots](bench/slots/README.md) · [Median latency with direct HTTP handoff](bench/handoff/README.md) · [Explore both hosts](https://pulse-asgi.vercel.app/#benchmarks)
 
 [PostgreSQL with signed bearer authentication](bench/postgres/README.md) · 128, 256 and 512 clients · [Service and runner](bench/pg_bench.py)
 
