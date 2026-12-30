@@ -64,7 +64,11 @@ priv fn worker(w: u64, pc: i64, value: u64, error: u64) -> u64 needs { Py } {
         set(w, c"tasks", call(builtin(c"set")))
         if flag(w, c"http_slots") {
             set(w, c"free_slots", get(w, c"http_slots"))
-            set(w, c"waiters", call(symbol(c"collections", c"OrderedDict")))
+            let waiters = call(symbol(c"collections", c"OrderedDict"))
+            set(w, c"waiters", waiters)
+            set(w, c"enqueue", Py.attr(waiters, c"__setitem__"))
+            set(w, c"dequeue", Py.attr(waiters, c"popitem"))
+            set(w, c"forget", Py.attr(waiters, c"pop"))
             set(w, c"new_ticket", Py.attr(reactor, c"create_future"))
         }
         set(w, c"streams", Py.num(0))

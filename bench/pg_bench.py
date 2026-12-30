@@ -23,6 +23,8 @@ from .run import BASE, CLOCK, COMMANDS, usage
 
 CASES = cases()
 LEVELS = (128, 256, 512)
+CONTROL_SLOTS = 48
+CANDIDATE_SLOTS = 32
 SERVERS = ("before", "pulse", "granian", "uvicorn")
 
 
@@ -70,7 +72,7 @@ async def trial(name, cpu, index, output, slots, measured):
     cmd = [sys.executable, "-m", *COMMANDS[key].format(app="bench.pg_service:app").split()]
     if key == "pulse":
         cmd.extend(["--limit", "1024"])
-        width = POOL if build == "before" else slots
+        width = CONTROL_SLOTS if build == "before" else slots
         if name.startswith("slots-"):
             width = int(name.split("-")[1])
         cmd.extend(["--http-slots", str(width)])
@@ -130,7 +132,7 @@ async def run():
     cpu, clients, siblings = topology()
     os.sched_setaffinity(0, clients)
     order = [[SERVERS[(i+j) % 4] for j in (0, 1, 3, 2)] for i in range(4)]
-    slots = int(os.environ.get("PULSE_SLOTS") or POOL)
+    slots = int(os.environ.get("PULSE_SLOTS") or CANDIDATE_SLOTS)
     if not 1 <= slots <= 1024:
         raise ValueError("invalid candidate HTTP slot count")
     measured = 4
@@ -147,11 +149,12 @@ async def run():
                 binary={k: hashlib.sha256(next(Path(k,"pulse_asgi").glob("_native*.so")).read_bytes()).hexdigest()
                         for k in ("pulse","before")})
     meta.update(warmup_seconds=1, measured_seconds=measured, concurrency=LEVELS, http_slots=slots,
+                control_slots=CONTROL_SLOTS,
                 workflow_sha=os.environ.get("GITHUB_SHA"), run_id=os.environ.get("GITHUB_RUN_ID"))
     for name in set(order[0]):
         if name in ("granian", "uvicorn"):
             continue
-        width = POOL if name == "before" else slots
+        width = CONTROL_SLOTS if name == "before" else slots
         if name.startswith("slots-"):
             width = int(name.split("-")[1])
         meta["commands"][name] = COMMANDS["pulse"].format(app="bench.pg_service:app") + f" --limit 1024 --http-slots {width}"
